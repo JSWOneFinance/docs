@@ -1,0 +1,111 @@
+= Engineering Process Standards
+include::partials/attributes.adoc[]
+:toc!:
+:description: Sprint, ticket and release management standards for all engineering teams.
+
+{company} | Version {docs-version} | Owner: {docs-owner}
+
+== About these standards
+
+These standards tell all engineering teams how to manage work.
+They apply to developers, QA, Scrum Masters, Product Owners, Tech Leads and Release Managers.
+
+All teams must obey these standards.
+If your team must use a different rule, write the rule on your team {wiki} page.
+The Scrum Master and the Engineering Manager must approve each exception.
+
+== Standards
+
+=== Work management
+
+[cols="1,3",options="header"]
+|===
+|Document |Content
+
+|xref:standards/work-items.adoc[Work Item Standards]
+|Epics, stories, tasks, bugs, spikes and sub-tasks.
+Hierarchy, templates, required fields, labels and links.
+
+|xref:standards/ticket-workflow.adoc[Ticket Workflow and Status Standards]
+|Statuses, status update rules, blocked items, Definition of Ready and Definition of Done.
+
+|xref:standards/estimation.adoc[Estimation Standards]
+|Story points, planning poker and sprint capacity.
+
+|xref:standards/bug-management.adoc[Bug Management Standards]
+|Severity, priority, triage, resolution targets and root cause analysis.
+|===
+
+=== Sprint management
+
+[cols="1,3",options="header"]
+|===
+|Document |Content
+
+|xref:standards/sprint-management.adoc[Sprint Management Standards]
+|Sprint cadence, roles, ceremonies, scope changes and production support.
+
+|xref:standards/sprint-closure.adoc[Sprint Closure and Spillover Standards]
+|Sprint closure procedure, spillover capture, spillover reasons and the sprint report.
+
+|xref:standards/metrics.adoc[Sprint Metrics and Reporting Standards]
+|Velocity, commitment reliability, spillover rate, quality and release metrics.
+|===
+
+=== Release management
+
+[cols="1,3",options="header"]
+|===
+|Document |Content
+
+|xref:standards/release-management.adoc[Release Management Standards]
+|Release types, versions, branches, environments, readiness checklist, hotfix and rollback.
+|===
+
+=== Reference
+
+[cols="1,3",options="header"]
+|===
+|Document |Content
+
+|xref:standards/glossary.adoc[Glossary]
+|Terms used in these standards.
+|===
+
+== Quick reference
+
+[cols="1,2",options="header"]
+|===
+|Question |Answer
+
+|How long is a sprint?
+|{sprint-length} ({sprint-days} working days).
+
+|What is the maximum story size?
+|8 points. Divide items of 13 points or more.
+
+|When do I update the status of my item?
+|When the work changes state. The board must be correct before the daily standup.
+
+|How do I show a blocked item?
+|Add the flag and write a comment. See xref:standards/ticket-workflow.adoc#blocked-items[Blocked items].
+
+|What happens to an item that is not done at sprint end?
+|It is a spillover item. See xref:standards/sprint-closure.adoc[Sprint Closure and Spillover Standards].
+
+|What is the spillover target?
+|{spillover-target} of committed points or less.
+
+|Who approves a production release?
+|The Change Advisory Board, after a *Go* decision in the go/no-go meeting.
+|===
+
+== Change these standards
+
+. Create a branch in this repository.
+. Change the `.adoc` files. Write in ASD-STE100 Simplified Technical English.
+. Open a pull request. Explain the reason for the change.
+. The {docs-owner} reviews and approves the pull request.
+. After the merge, the site is published automatically to GitHub Pages.
+
+To change a shared value, such as the sprint length, edit `partials/attributes.adoc`.
