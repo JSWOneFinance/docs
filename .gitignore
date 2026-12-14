@@ -281,3 +281,8 @@ gradle-app.setting
 # End of https://www.toptal.com/developers/gitignore/api/macos,linux,windows,intellij,visualstudiocode,gradle,maven,java
 
 .qodo
+
+### Claude Code ###
+# Personal, machine-local Claude settings and notes (shared config in .claude/settings.json is committed)
+.claude/settings.local.json
+CLAUDE.local.md

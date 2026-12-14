@@ -1,0 +1,341 @@
+= Scrum Working Methodology
+:toc: left
+:toclevels: 3
+:sectnums:
+:sectanchors:
+:icons: font
+:home: ../index.adoc
+
+link:{home}[Home] | xref:code-release-management.adoc[Code release management] | xref:../template/jira-issue-guidelines.adoc[Jira issue guidelines]
+
+[abstract]
+How the team runs Scrum: roles, sprint cadence, board workflow, grooming, sprint planning, release management, retrospectives, and spillover management.
+
+== Standard working methodology
+
+=== Framework
+
+The team follows *Scrum* with *2-week sprints* (10 working days). Sprint length stays fixed; change it only by team agreement at a retrospective.
+
+=== Roles
+
+[cols="1,3",options="header"]
+|===
+|Role |Responsibilities
+
+|*Product Owner (PO)* |Owns and prioritizes the backlog, writes and accepts stories, defines acceptance criteria, makes scope trade-offs
+|*Scrum Master (SM)* |Facilitates ceremonies, removes blockers, protects the sprint, tracks team health and metrics
+|*Development Team* |Estimates, plans, builds, tests and delivers increments; owns quality and the "how"
+|*QA* |Test planning, acceptance verification, regression; part of the development team
+|*Release Manager* |Coordinates release scope, approvals, deployment, and communication (may be SM or Tech Lead)
+|===
+
+=== Sprint cadence (2-week sprint)
+
+[cols="2,3,1,3",options="header"]
+|===
+|Day |Ceremony |Timebox |Participants
+
+|Day 1 (Mon) |Sprint Planning |2 hrs |Whole team + PO
+|Daily |Daily Stand-up |15 min |Development team (PO/SM optional)
+|Day 5 or 6 (mid-sprint) |Backlog Grooming / Refinement |1–1.5 hrs |Team + PO
+|Day 8 |Second grooming (optional) / Release readiness check |1 hr |Team + PO
+|Day 9 |Code freeze for sprint scope |— |Development team
+|Day 10 (Fri) |Sprint Review / Demo |1 hr |Team + PO + stakeholders
+|Day 10 (Fri) |Sprint Retrospective |1 hr |Team + SM (PO optional)
+|===
+
+=== Daily stand-up
+
+Each member answers, focused on the sprint goal:
+
+. What did I complete since the last stand-up?
+. What will I work on next?
+. Is anything blocking me?
+
+Rules: start on time, walk the board *right to left* (closest to Done first), take detailed discussion offline, and update the Jira board *before* stand-up.
+
+=== Board workflow
+
+[source,text]
+----
+Backlog → Ready for Dev → In Progress → Code Review → QA / Testing → Ready for Release → Done
+                                     ↘ Blocked (flag + comment with reason and owner)
+----
+
+[cols="1,3",options="header"]
+|===
+|Column |Entry rule
+
+|*Ready for Dev* |Meets Definition of Ready
+|*In Progress* |Assigned; feature branch created; WIP limit: max 2 items per person
+|*Code Review* |Pull request raised and linked to the issue
+|*QA / Testing* |Pull request merged to `develop` and deployed to the QA environment
+|*Ready for Release* |All acceptance criteria verified; no open critical or high bugs
+|*Done* |Meets Definition of Done; accepted by PO
+|===
+
+=== Definition of Ready (DoR)
+
+* [ ] Clear summary and description using the relevant xref:../template/jira-issue-guidelines.adoc[template]
+* [ ] Acceptance criteria written and agreed with PO
+* [ ] Estimated by the team (≤ 5 points)
+* [ ] Dependencies identified and unblocked
+* [ ] Designs / API contracts attached where needed
+
+=== Definition of Done (DoD)
+
+* [ ] Code complete, peer-reviewed, and merged
+* [ ] Unit and integration tests passing; coverage ≥ 80%
+* [ ] Acceptance criteria verified by QA
+* [ ] No open critical or high defects
+* [ ] Security checks passed
+* [ ] Documentation updated
+* [ ] Accepted by PO
+
+=== Branching and code review
+
+Branching, pull requests, commit messages, and code review rules are defined in xref:code-release-management.adoc[Code release management].
+
+== Backlog grooming (refinement)
+
+*Goal:* keep the top of the backlog ready so sprint planning is fast and predictable.
+
+[cols="1,3",options="header"]
+|===
+|Item |Detail
+
+|*When* |Mid-sprint (Day 5/6), optional second session on Day 8
+|*Timebox* |1–1.5 hours (no more than 10% of team capacity)
+|*Who* |PO (leads), development team, QA, SM (facilitates)
+|*Target* |Always have *1.5–2 sprints* of stories that meet DoR
+|===
+
+=== Agenda
+
+. *PO walkthrough* — new and reprioritized items, business context (10 min)
+. *Clarify* — team asks questions; PO refines acceptance criteria (30 min)
+. *Split* — break down stories > 5 points or spanning multiple sprints (15 min)
+. *Estimate* — Planning Poker with Fibonacci points (20 min)
+. *Mark Ready* — move items that meet DoR to `Ready for Dev` (5 min)
+
+=== Inputs and outputs
+
+* *Inputs:* Prioritized backlog, PRDs, designs, tech debt and bug list
+* *Outputs:* Estimated, DoR-compliant stories; open questions assigned to owners with due dates
+
+=== Splitting techniques
+
+By workflow step · by business rule · by data variation · by happy path vs. edge cases · by interface (API first, UI next) · spike first, then build.
+
+== Sprint planning
+
+*Goal:* agree on a *sprint goal* and a realistic set of backlog items to achieve it.
+
+[cols="1,3",options="header"]
+|===
+|Item |Detail
+
+|*When* |Day 1 of the sprint
+|*Timebox* |2 hours for a 2-week sprint
+|*Who* |PO, development team, QA, SM
+|===
+
+=== Pre-planning checklist (SM / PO, before the meeting)
+
+* [ ] Previous sprint closed in Jira; spillover items reviewed (see <<spillover>>)
+* [ ] Team availability collected (leave, holidays, on-call, training)
+* [ ] Top backlog items meet DoR and are prioritized
+* [ ] Velocity for the last 3 sprints calculated
+
+=== Capacity calculation
+
+[source,text]
+----
+Available person-days = Σ (working days − leave − holidays) per member
+Focus factor          = 0.7–0.8   (meetings, support, reviews)
+Capacity (points)     = Avg velocity (last 3 sprints) × (Available person-days ÷ Normal person-days)
+----
+
+Commit to about *80–85% of capacity*; keep the rest as a buffer for production support and unplanned work.
+
+=== Agenda
+
+. *Part 1 — What (45 min):* PO presents the proposed sprint goal and top items; team confirms understanding.
+. *Part 2 — How (60 min):* team breaks stories into sub-tasks, identifies dependencies, and assigns initial owners.
+. *Commit (15 min):* confirm sprint goal, check scope against capacity, start sprint in Jira.
+
+=== Outputs
+
+* Sprint goal (one sentence, written in the Jira sprint description)
+* Committed sprint backlog with sub-tasks
+* Known risks and dependencies listed
+
+=== Sprint scope rules
+
+* No scope added mid-sprint without PO and team agreement; if something comes in, something of equal size goes out.
+* Production incidents (S1/S2) are an exception and use the buffer.
+
+== Release management
+
+This section covers the release *process and approvals*. Branches, versioning, tagging, and the hotfix flow are defined in xref:code-release-management.adoc[Code release management].
+
+=== Release types
+
+[cols="1,2,2,2",options="header"]
+|===
+|Type |Cadence |Content |Approval
+
+|*Regular release* |End of every sprint (or every 2 sprints) |Completed sprint scope |PO + Release Manager + QA sign-off
+|*Minor / patch* |As needed |Non-critical fixes |Tech Lead + QA
+|*Hotfix* |Immediately |S1/S2 production fix only |Tech Lead + PO (post-facto CAB if required)
+|===
+
+=== Environment promotion
+
+[source,text]
+----
+DEV → QA → UAT → STAGING / PRE-PROD → PROD
+----
+
+Promotion to the next environment only after the previous stage's exit criteria are met.
+
+=== Release timeline (aligned to the sprint)
+
+[cols="1,3,2",options="header"]
+|===
+|When |Activity |Owner
+
+|Day 8 |Release scope confirmed; Jira Fix Version finalized |PO / Release Manager
+|Day 9 |Code freeze; release branch `release/x.y.z` cut from `develop` |Tech Lead
+|Day 9–10 |Regression and UAT on release build |QA / Business
+|Day 10 |Go / No-Go meeting |Release Manager
+|Release day |Deploy to production, smoke test, monitor |DevOps / Team
+|Release + 1 |Release notes published; Fix Version marked released in Jira |Release Manager
+|===
+
+=== Release readiness checklist (Go / No-Go)
+
+* [ ] All issues in the Fix Version are `Done`
+* [ ] No open S1/S2 bugs against the release
+* [ ] Regression suite passed; UAT signed off
+* [ ] Security scan passed; no critical vulnerabilities
+* [ ] DB migrations reviewed and tested; rollback script ready
+* [ ] Rollback plan documented and tested
+* [ ] Feature flags configured
+* [ ] Monitoring, alerts, and dashboards in place
+* [ ] Release notes drafted
+* [ ] Change request / CAB approval obtained (if required)
+* [ ] Stakeholders and support teams notified
+
+=== Post-release
+
+* Smoke test critical flows immediately after deployment.
+* Watch error rates, latency, and business metrics for at least 2 hours (hypercare 24–48 hours for major releases).
+* If a critical issue occurs, *roll back first, investigate second*.
+* Log any production defects as bugs with label `production` and link them to the Fix Version.
+
+== Sprint retrospective
+
+*Goal:* inspect how the team worked and agree on concrete improvements.
+
+[cols="1,3",options="header"]
+|===
+|Item |Detail
+
+|*When* |Last day of the sprint, after Sprint Review
+|*Timebox* |1 hour for a 2-week sprint
+|*Who* |Development team, QA, SM (facilitates); PO optional by team agreement
+|*Ground rule* |Safe space: focus on process, not people. What is said stays in the room.
+|===
+
+=== Agenda
+
+. *Set the stage (5 min):* check-in, review the sprint goal and whether it was met.
+. *Review previous action items (5 min):* done, in progress, or dropped?
+. *Gather data (15 min):* use one of the formats below.
+. *Generate insights (15 min):* group themes, dot-vote on the top 2–3.
+. *Decide actions (15 min):* agree on 1–3 SMART action items with owners and due dates.
+. *Close (5 min):* quick feedback on the retro itself.
+
+=== Formats (rotate to keep it fresh)
+
+* *Start / Stop / Continue*
+* *Went Well / To Improve / Action Items*
+* *Mad / Sad / Glad*
+* *4Ls:* Liked, Learned, Lacked, Longed for
+* *Sailboat:* wind (helps), anchors (slows), rocks (risks), island (goal)
+
+=== Metrics to review
+
+[cols="2,3",options="header"]
+|===
+|Metric |What it shows
+
+|Velocity (committed vs. completed) |Predictability
+|Sprint goal achieved (Y/N) |Focus
+|Spillover % |Planning accuracy
+|Bugs found in sprint / escaped to production |Quality
+|Cycle time (In Progress → Done) |Flow efficiency
+|Unplanned work % |Interruptions
+|===
+
+=== Follow-through
+
+* Log each action item as a Jira *Task* with label `retro-action` and add it to the next sprint.
+* Review open retro actions at the start of every retrospective.
+
+[[spillover]]
+== Spillover management
+
+*Spillover* is any committed item not meeting the Definition of Done by the end of the sprint.
+
+=== Targets
+
+* Spillover should stay *below 10–15%* of committed story points.
+* The same item should not spill over *more than once*; a second spillover triggers mandatory re-planning with the PO.
+
+=== Prevention
+
+* Commit to 80–85% of capacity, not 100%.
+* Keep stories ≤ 5 points; split large ones during grooming.
+* Raise risks at stand-up as soon as an item looks at risk (by mid-sprint at the latest).
+* Limit WIP: finish work before starting new work.
+* Flag blocked items in Jira the same day, with an owner for unblocking.
+
+=== Mid-sprint check (Day 5/6)
+
+SM and team review the burndown. If the sprint goal is at risk:
+
+. Swarm on the highest-priority items first.
+. PO decides what to descope; descoped items go back to the top of the backlog *before* the sprint ends rather than spilling over silently.
+
+=== End-of-sprint handling
+
+For each incomplete item, the team and PO decide during sprint close:
+
+[cols="1,2,3",options="header"]
+|===
+|Decision |When to use |Action in Jira
+
+|*Carry over* |Still top priority, work is partly done |Move to next sprint; label `spillover`; add comment with remaining work
+|*Split* |Part of the story is done and shippable |Close the completed part; create a new story for the remainder and link it
+|*Return to backlog* |Priority has changed |Move to backlog; PO reprioritizes
+|*Cancel* |No longer needed |Close with resolution `Won't Do` and a reason
+|===
+
+=== Rules
+
+* *Do not* award partial story points; points count only when the item is Done.
+* *Re-estimate* remaining work on carried-over items only if the scope has changed; do not inflate points.
+* Carried-over items count against the next sprint's capacity during planning.
+* Record the *reason* for every spillover (underestimated, blocked by dependency, unplanned work, unclear requirements, environment issues, etc.) in a comment.
+* Unfinished code stays on its feature branch or behind a feature flag; it is never merged to a release branch.
+
+=== Root cause review
+
+Bring spillover reasons into the retrospective. Track trends across sprints:
+
+* Repeated *underestimation* → improve grooming and splitting.
+* Repeated *dependency blocks* → raise dependencies earlier, and agree SLAs with other teams.
+* Repeated *unplanned work* → increase the buffer or set up a support rotation.

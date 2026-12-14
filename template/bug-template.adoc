@@ -1,0 +1,247 @@
+= Bug Template
+:toc: left
+:toclevels: 3
+:sectanchors:
+:icons: font
+:home: ../index.adoc
+:experimental:
+
+link:{home}[Home] | xref:jira-issue-guidelines.adoc[Jira issue guidelines]
+
+[abstract]
+Use a Bug to report a deviation from expected behavior.
+
+TIP: Copy the *Template* section into the Jira description, replace the _[placeholders]_, and delete optional sections that don't apply.
+
+== Template
+
+=== _[Module]_ _[What is broken — when/where]_
+
+==== Bug summary
+
+_[One or two sentences describing the defect and who it affects.]_
+
+==== Context
+
+* *Environment:* _[DEV / QA / UAT / STAGING / PROD]_
+* *Build / version:* _[Version and build number]_
+* *Browser / device / OS:* _[Details]_
+* *User role / account type:* _[Role]_
+* *Test data used:* _[IDs only — never paste PII, passwords, or tokens]_
+* *Severity:* _[S1 Critical / S2 Major / S3 Minor / S4 Trivial]_
+* *Reproducibility:* _[Always / Intermittent (x of y attempts) / Once]_
+* *Regression:* _[Yes — last working version: x.y.z / No / Unknown]_
+
+==== Steps to reproduce
+
+. _[Step]_
+. _[Step]_
+. _[Step]_
+
+==== Expected result
+
+_[What should happen, with a reference to the story or requirement.]_
+
+==== Actual result
+
+_[What actually happens. Include exact error messages.]_
+
+==== Evidence
+
+* *Screenshots / recording:* _[Attachment]_
+* *Logs / stack trace:*
++
+[source,text]
+----
+[Relevant log lines — redact sensitive data]
+----
+* *Request / correlation ID:* _[ID]_
+* *Timestamp (with timezone):* _[Date, time, timezone]_
+
+==== Impact
+
+* *Users affected:* _[All / segment / single user]_
+* *Business impact:* _[Financial, regulatory, customer experience]_
+* *Workaround:* _[Yes — describe / No]_
+
+==== Acceptance criteria
+
+NOTE: Add one block per acceptance criterion (AC1, AC2 ...). Each criterion has its own positive and negative cases.
+
+===== AC1: _[Criterion title — the broken behavior now works]_
+
+*Positive cases*
+
+* [ ] Given _[the conditions in the steps above]_, when _[user action]_, then _[correct expected result]_.
+* [ ] Given _[related valid scenario]_, when _[user action]_, then _[expected result is unchanged]_.
+
+*Negative cases*
+
+* [ ] Given _[invalid input or failure condition]_, when _[user action]_, then _[specific error message]_ and _[data remains consistent]_.
+* [ ] Given _[boundary condition]_, when _[user action]_, then _[expected boundary behavior]_.
+
+===== AC2: _[Criterion title]_
+
+*Positive cases*
+
+* [ ] Given _[precondition]_, when _[user action]_, then _[expected result]_.
+
+*Negative cases*
+
+* [ ] Given _[invalid condition]_, when _[user action]_, then _[expected error or safe behavior]_.
+
+==== Root cause analysis
+
+NOTE: Filled in by the developer.
+
+_[What caused the defect.]_
+
+==== Fix description
+
+NOTE: Filled in by the developer.
+
+_[What was changed and why.]_
+
+==== Regression scope
+
+* _[Feature or flow to retest]_
+* _[Feature or flow to retest]_
+
+==== Dependencies
+
+* *Blocked by:* _[Jira ticket]_
+* *Related to:* _[Story / epic / other bugs]_
+* *Requires:* _[Access, environment, data, or decision]_
+
+==== Resources
+
+* *Related story / requirement:* _[Link]_
+* *Logs / dashboard:* _[Link]_
+* *Incident ticket:* _[Link, for production bugs]_
+
+==== Definition of done
+
+* [ ] Root cause is identified and documented.
+* [ ] Fix is reviewed and merged according to team standards.
+* [ ] An automated test reproduces the bug (fails before the fix, passes after).
+* [ ] All acceptance criteria are met and regression scope is retested.
+* [ ] Fix is verified by QA in _[environment]_.
+* [ ] Reporter has confirmed the resolution (for production or customer-reported bugs).
+
+== Sample Example
+
+NOTE: Fictional example for reference. Keys, names and figures are illustrative.
+
+*Jira fields:* LOS-131 · Bug · S2 Major · High · Affects 3.0.0-rc2 · Fix Version 3.0.0 · Story LOS-112 · los-borrower-portal, los-document-svc
+
+=== [Documents] Bank statement upload fails for PDFs larger than 5 MB
+
+==== Bug summary
+
+Uploading a bank statement PDF between 5 MB and 10 MB fails with a generic error, even though borrowers are told files up to 10 MB are allowed. Files under 5 MB upload correctly.
+
+==== Context
+
+* *Environment:* QA
+* *Build / version:* 3.0.0-rc2 (build #482)
+* *Browser / device / OS:* Chrome 131 on Windows 11; also reproduced on Safari 18 on iOS 18
+* *User role / account type:* Borrower (MSME, proprietorship)
+* *Test data used:* Application `APP-QA-000731`; test file `bank-statement-7mb.pdf` from the QA test data folder
+* *Severity:* S2 Major
+* *Reproducibility:* Always (5 of 5 attempts with 5.5 MB, 7 MB, and 9.8 MB files)
+* *Regression:* No — new feature in this release
+
+==== Steps to reproduce
+
+. Log in to the borrower portal on QA as a test borrower.
+. Open draft application `APP-QA-000731` and go to Step 3 "Documents".
+. Under "Bank statements", click "Upload" and choose a 7 MB PDF.
+. Wait for the upload to finish.
+
+==== Expected result
+
+The file uploads and appears in the list with status "Uploaded" (LOS-112: files up to 10 MB are accepted).
+
+==== Actual result
+
+The progress bar stops at about 60% and "Something went wrong. Please try again." appears. The document is not saved.
+
+==== Evidence
+
+* *Screenshots / recording:* `LOS-131-upload-failure.mp4` (attached)
+* *Logs / stack trace:*
++
+[source,text]
+----
+2027-01-21T11:42:07.318+05:30 WARN  [ingress-nginx] client intended to send too large body: 7340032 bytes
+POST /api/v1/applications/APP-QA-000731/documents  413 Request Entity Too Large
+----
+* *Request / correlation ID:* `9f2c7a1e-4b6d-4e0a-9d21-6c3b7f1a8e55`
+* *Timestamp (with timezone):* 21-Jan-2027 11:42 IST
+
+==== Impact
+
+* *Users affected:* Any borrower uploading a document over 5 MB; bank statements are usually 5–9 MB.
+* *Business impact:* Borrowers cannot complete the application; blocks the 3.0.0 release.
+* *Workaround:* Yes — compress the PDF below 5 MB. Not acceptable for production.
+
+==== Acceptance criteria
+
+===== AC1: Files from 5 MB up to 10 MB upload successfully
+
+*Positive cases*
+
+* [ ] Given I am on the "Documents" step, when I upload a 7 MB bank statement PDF, then it uploads and shows status "Uploaded".
+* [ ] Given I am on the "Documents" step, when I upload a file of exactly 10 MB, then it uploads successfully.
+* [ ] Given I upload a file under 5 MB, when the upload finishes, then it still works as before.
+
+*Negative cases*
+
+* [ ] Given I select a file larger than 10 MB, when I click "Upload", then I see "File must be 10 MB or smaller" and nothing is saved.
+
+===== AC2: Upload failures show a specific message
+
+*Positive cases*
+
+* [ ] Given the server rejects a file as too large, when the upload fails, then I see "File is too large" instead of the generic error.
+
+*Negative cases*
+
+* [ ] Given the upload fails for any other reason (network or server error), when it fails, then I see "Upload failed. Please try again." and no partial document record is created.
+
+==== Root cause analysis
+
+The portal sent files through `los-document-svc` instead of uploading directly to the signed URL from LOS-118. The service's ingress has the default 5 MB body size limit, so larger requests were rejected with `413`, and the portal showed a generic error for any failed response.
+
+==== Fix description
+
+* The portal now uploads the file directly to the GCS signed URL, then calls the confirm API with metadata only.
+* Added a specific message for `413` responses.
+* Added an end-to-end test that uploads a 9.9 MB file.
+
+==== Regression scope
+
+* All document types on the Documents step
+* Replace document flow (LOS-112)
+* Uploads on mobile browsers
+
+==== Dependencies
+
+* *Blocked by:* None
+* *Related to:* LOS-112, LOS-118
+* *Requires:* QA test files of 5–10 MB
+
+==== Resources
+
+* *Related story / requirement:* LOS-112
+* *Logs / dashboard:* QA ingress logs, 21-Jan-2027
+* *Incident ticket:* Not applicable (found in QA)
+
+==== Definition of done
+
+* [x] Root cause is identified and documented.
+* [x] Fix is reviewed and merged according to team standards.
+* [x] An automated test reproduces the bug (fails before the fix, passes after).
+* [x] All acceptance criteria are met and regression scope is retested.
+* [x] Fix is verified by QA in QA environment.
+* [ ] Reporter has confirmed the resolution — not applicable, found in QA.

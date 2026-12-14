@@ -1,0 +1,263 @@
+= Task Template
+:toc: left
+:toclevels: 3
+:sectanchors:
+:icons: font
+:home: ../index.adoc
+:experimental:
+
+link:{home}[Home] | xref:jira-issue-guidelines.adoc[Jira issue guidelines]
+
+[abstract]
+Use a Task for technical, operational, or research (spike) work.
+
+TIP: Copy the *Template* section into the Jira description, replace the _[placeholders]_, and delete optional sections that don't apply.
+
+== Template
+
+=== _[Task title: verb-first, e.g., Configure / Implement / Migrate ...]_
+
+==== Objective
+
+_[What needs to be done, in 1–2 sentences.]_
+
+==== Context
+
+* *Parent story / epic:* _[Jira ticket]_
+* *Current state:* _[What exists today.]_
+* *Why this is needed:* _[Problem it solves or story it unblocks.]_
+* *Task type:* _[Development / Infra / DevOps / Testing / Documentation / Spike]_
+* *Constraints:* _[Security, compliance, performance, platform, or technical constraints.]_
+
+==== Expected outcome
+
+When this task is complete, _[describe the end state from a technical perspective]_.
+
+==== In scope
+
+* _[Work included]_
+* _[Environment or component included]_
+
+==== Out of scope
+
+* _[Explicitly excluded work]_
+* _[Follow-up work tracked separately]_
+
+==== Approach
+
+. _[Step]_
+. _[Step]_
+. _[Step]_
+
+==== Technical details
+
+* *Repository / service:* _[Name]_
+* *Files / modules affected:* _[Paths]_
+* *Configuration / environment variables:* _[Names — never values of secrets]_
+* *Infrastructure / scripts:* _[Terraform module, pipeline, script]_
+
+==== Completion criteria
+
+NOTE: Add one block per criterion (CC1, CC2, CC3 ...). Each criterion has its own positive and negative cases.
+
+===== CC1: _[Criterion title — the behavior or rule being verified]_
+
+*Positive cases*
+
+* [ ] Given _[precondition]_, when _[action]_, then _[observable expected result]_.
+* [ ] Given _[precondition]_, when _[action]_, then _[observable expected result]_.
+
+*Negative cases*
+
+* [ ] Given _[invalid input / missing config / failure]_, when _[action]_, then _[expected error or safe behavior]_.
+* [ ] Given _[boundary condition]_, when _[action]_, then _[expected boundary behavior]_.
+
+===== CC2: _[Criterion title]_
+
+*Positive cases*
+
+* [ ] Given _[precondition]_, when _[action]_, then _[observable expected result]_.
+
+*Negative cases*
+
+* [ ] Given _[invalid condition]_, when _[action]_, then _[expected error or safe behavior]_.
+
+==== Permissions and security
+
+NOTE: Include this section only when the task touches access, data, secrets, or infrastructure.
+
+* [ ] Access is limited to _[roles/service accounts]_ following least privilege.
+* [ ] No secrets are stored in code or config files; _[secret manager / workload identity]_ is used.
+* [ ] Sensitive data is encrypted at rest and in transit.
+
+==== Dependencies
+
+* *Blocked by:* _[Jira ticket]_
+* *Blocks:* _[Jira ticket]_
+* *Requires:* _[Approval, access, environment, or decision]_
+
+==== Resources
+
+* *Parent story:* _[Link]_
+* *Architecture / ADR:* _[Link]_
+* *API contract / runbook:* _[Link]_
+
+==== Definition of done
+
+* [ ] All completion criteria are met.
+* [ ] Code / infrastructure changes are reviewed and merged according to team standards.
+* [ ] Unit and integration tests are added or updated as appropriate.
+* [ ] Changes are deployed to _[environments]_.
+* [ ] Documentation, runbooks, monitoring, and alerts are updated where relevant.
+
+==== Spike details
+
+NOTE: Include this section only for research spikes.
+
+* *Question to answer:* _[What we need to decide.]_
+* *Timebox:* _[e.g., 2 days]_
+* *Options to evaluate:* _[Option 1, Option 2, Option 3]_
+* *Evaluation criteria:* _[Cost, effort, security, performance, operability]_
+* *Expected output:* _[Recommendation, ADR, POC, follow-up stories]_
+
+== Sample Example 1 — Development Task
+
+NOTE: Fictional example for reference. Keys, names and figures are illustrative.
+
+*Jira fields:* LOS-118 · Sub-task of LOS-112 · Estimate 6h · High · los-document-svc
+
+=== Configure document storage and signed URL generation for borrower uploads
+
+==== Objective
+
+Set up a Google Cloud Storage bucket per environment and an API that returns short-lived signed URLs so the borrower portal can upload documents directly to storage.
+
+==== Context
+
+* *Parent story / epic:* LOS-112 / LOS-100
+* *Current state:* No document storage exists for the borrower portal.
+* *Why this is needed:* LOS-112 needs borrowers to upload files up to 10 MB. Direct-to-storage uploads keep large files off our API servers (ADR-014).
+* *Task type:* Development / Infra
+* *Constraints:* Encryption with customer-managed keys; no service account key files; public access blocked.
+
+==== Expected outcome
+
+When this task is complete, each environment has a secured document bucket, and `los-document-svc` returns signed upload URLs that only accept allowed file types up to 10 MB.
+
+==== In scope
+
+* Buckets for DEV, QA, UAT, and PROD through Terraform
+* Signed upload URL endpoint
+* Local GCS emulator for developers
+
+==== Out of scope
+
+* Upload UI (LOS-119)
+* Upload-confirm API and persistence (LOS-120)
+* Malware scanning (LOS-125)
+
+==== Approach
+
+. Create buckets `los-docs-dev`, `los-docs-qa`, `los-docs-uat`, `los-docs-prod` with uniform bucket-level access and public access prevention.
+. Turn on CMEK encryption and a lifecycle rule moving objects to Nearline after 90 days.
+. Grant a dedicated service account `storage.objectCreator` on the bucket only.
+. Implement `POST /api/v1/applications/\{id}/documents/upload-url` returning a V4 signed URL (15-minute expiry; content type and size enforced).
+. Configure bucket CORS to allow `PUT` from the borrower portal domain only.
+. Add fake-gcs-server to `docker-compose.yml` for local development.
+
+==== Technical details
+
+* *Repository / service:* `los-document-svc`
+* *Files / modules affected:* `storage/SignedUrlService.java`, `api/DocumentUploadResource.java`, `application.yaml`
+* *Configuration / environment variables:* `GCS_BUCKET_NAME`, `GCS_SIGNED_URL_TTL_MINUTES`
+* *Infrastructure / scripts:* Terraform module `infra/gcs-document-bucket`
+
+==== Completion criteria
+
+===== CC1: Signed upload URLs are issued only to the application owner
+
+*Positive cases*
+
+* [ ] Given a borrower owns application `\{id}`, when they request an upload URL for a PDF, then a signed URL valid for 15 minutes is returned.
+
+*Negative cases*
+
+* [ ] Given a borrower requests a URL for another borrower's application, when the request is made, then `403` is returned and no URL is issued.
+* [ ] Given a signed URL older than 15 minutes, when it is used, then storage rejects it.
+
+===== CC2: Storage enforces file type and size
+
+*Positive cases*
+
+* [ ] Given a signed URL for `application/pdf`, when a 9.9 MB PDF is uploaded with `PUT`, then the upload succeeds and the object is encrypted with CMEK.
+
+*Negative cases*
+
+* [ ] Given a signed URL for `application/pdf`, when a file with another content type is uploaded, then storage rejects it.
+* [ ] Given a file larger than 10 MB, when it is uploaded to the signed URL, then storage rejects it.
+
+===== CC3: Developers can run uploads locally
+
+*Positive cases*
+
+* [ ] Given a developer runs `docker compose up`, when the service starts, then uploads work against the local GCS emulator.
+
+*Negative cases*
+
+* [ ] Given `GCS_BUCKET_NAME` is not set, when the service starts, then it fails fast with a clear configuration error instead of failing on the first upload.
+
+==== Permissions and security
+
+* [ ] Service account has `storage.objectCreator` on the document bucket only.
+* [ ] Credentials come from Workload Identity; no key files in code or config.
+* [ ] Buckets block public access and use CMEK encryption.
+
+==== Dependencies
+
+* *Blocked by:* None
+* *Blocks:* LOS-119 (Upload UI), LOS-120 (Upload-confirm API)
+* *Requires:* DevOps approval for Terraform changes to the PROD project
+
+==== Resources
+
+* *Parent story:* LOS-112
+* *Architecture / ADR:* ADR-014 Document storage on GCS
+* *API contract / runbook:* `los-document-svc` OpenAPI spec v1.3
+
+==== Definition of done
+
+* [ ] All completion criteria are met.
+* [ ] Terraform and code changes are reviewed and merged.
+* [ ] Unit and integration tests (Testcontainers + emulator) are added.
+* [ ] Changes are deployed to DEV and QA; UAT and PROD buckets created.
+* [ ] README section on running the GCS emulator is added.
+
+== Sample Example 2 — Spike
+
+*Jira fields:* LOS-125 · Task (Spike) · Epic LOS-100 · Timebox 2 days · Medium
+
+=== Evaluate malware scanning options for uploaded documents
+
+==== Objective
+
+Choose an approach for scanning borrower-uploaded files for malware before credit officers open them.
+
+==== Context
+
+* *Parent story / epic:* LOS-100
+* *Current state:* Uploaded files are not scanned.
+* *Why this is needed:* InfoSec requires malware scanning before files are shown to internal users.
+* *Task type:* Spike
+* *Constraints:* Scanning must finish within 60 s of upload; no documents may leave our cloud project.
+
+==== Expected outcome
+
+When this spike is complete, the team has a recommended scanning approach recorded as an ADR and follow-up stories in the backlog.
+
+==== Spike details
+
+* *Question to answer:* Which malware scanning option meets our security requirements with acceptable cost and latency?
+* *Timebox:* 2 days
+* *Options to evaluate:* ClamAV on Cloud Run triggered by GCS events; a managed cloud scanning service; a commercial anti-malware API
+* *Evaluation criteria:* Detection quality, latency, cost per 10,000 files, operational effort, data residency
+* *Expected output:* One-page comparison, ADR with recommendation, follow-up stories (each 5 points or less)

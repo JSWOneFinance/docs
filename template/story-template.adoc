@@ -1,0 +1,252 @@
+= Story Template
+:toc: left
+:toclevels: 3
+:sectanchors:
+:icons: font
+:home: ../index.adoc
+:experimental:
+
+link:{home}[Home] | xref:jira-issue-guidelines.adoc[Jira issue guidelines]
+
+[abstract]
+Use a Story for user-facing value that can be delivered within one sprint (maximum 5 story points).
+
+TIP: Copy the *Template* section into the Jira description, replace the _[placeholders]_, and delete optional sections that don't apply.
+
+== Template
+
+=== _[Story title: outcome-focused]_
+
+==== User story
+
+*As a* _[user/persona]_, +
+*I want* _[capability/action]_, +
+*so that* _[benefit/value]_.
+
+==== Context
+
+* *Current behavior:* _[What happens today.]_
+* *Problem / opportunity:* _[Why this work matters.]_
+* *Affected users:* _[Who is impacted.]_
+* *Business or product goal:* _[The outcome this supports.]_
+* *Constraints:* _[Compliance, performance, security, platform, data, or technical constraints.]_
+
+==== Expected outcome
+
+When this story is complete, _[describe the end state from the user/product perspective]_.
+
+==== In scope
+
+* _[Capability or behavior included]_
+* _[Included workflow or integration]_
+
+==== Out of scope
+
+* _[Explicitly excluded capability]_
+* _[Future or separately tracked work]_
+
+==== Acceptance criteria
+
+NOTE: Add one block per acceptance criterion (AC1, AC2, AC3 ...). Each criterion has its own positive and negative cases.
+
+===== AC1: _[Criterion title — the behavior or rule being verified]_
+
+*Positive cases*
+
+* [ ] Given _[precondition]_, when _[user action]_, then _[observable expected result]_.
+* [ ] Given _[precondition]_, when _[user action]_, then _[observable expected result]_.
+
+*Negative cases*
+
+* [ ] Given _[invalid/missing input or unauthorized state]_, when _[user action]_, then _[specific validation/error message]_ and _[system state remains unchanged / no record is created / access is denied]_.
+* [ ] Given _[boundary condition]_, when _[user action]_, then _[expected boundary behavior]_.
+* [ ] Given _[integration or system failure]_, when _[user action]_, then _[user-facing fallback/message]_ and _[data remains consistent / retry behavior occurs]_.
+
+===== AC2: _[Criterion title]_
+
+*Positive cases*
+
+* [ ] Given _[precondition]_, when _[user action]_, then _[observable expected result]_.
+
+*Negative cases*
+
+* [ ] Given _[invalid condition]_, when _[user action]_, then _[expected error/safe behavior]_.
+
+==== Edge cases and boundaries
+
+* [ ] Minimum value: _[value]_ is accepted/rejected with _[expected result]_.
+* [ ] Maximum value: _[value]_ is accepted/rejected with _[expected result]_.
+* [ ] Empty, null, whitespace-only, or malformed input is handled as _[expected result]_.
+* [ ] Duplicate, expired, inactive, or conflicting data is handled as _[expected result]_.
+* [ ] Concurrent or repeated actions do not create duplicates or inconsistent state.
+
+==== Permissions and security
+
+* [ ] Unauthenticated users cannot _[protected action]_.
+* [ ] Users without the required role/permission cannot _[protected action]_.
+* [ ] Invalid, expired, or revoked credentials/tokens are rejected with _[expected response]_.
+* [ ] Malicious or oversized input is rejected/sanitized without exposing sensitive information or crashing the system.
+
+==== API / integration cases
+
+NOTE: Include this section only when the story involves an API or external system.
+
+* [ ] Valid request returns _[expected status, payload, and side effect]_.
+* [ ] Missing required field/header returns _[status and error message]_.
+* [ ] Invalid field type, format, or value returns _[status and error message]_.
+* [ ] Unauthorized request returns _[status and error response]_.
+* [ ] Resource not found returns _[status and error response]_.
+* [ ] Rate limit reached returns _[status, headers, and retry guidance]_.
+* [ ] Upstream service timeout/error returns _[fallback behavior and user message]_.
+* [ ] Malformed upstream response does not corrupt local data or expose internal errors.
+
+==== Dependencies
+
+* *Blocked by:* _[Jira ticket]_
+* *Related to:* _[Jira ticket]_
+* *Requires:* _[Design, API, data migration, third-party integration, or decision]_
+
+==== Resources
+
+* *Design:* _[Figma/design link]_
+* *PRD / requirement document:* _[Link]_
+* *API contract:* _[Link]_
+* *Data model / migration:* _[Link]_
+* *Analytics events:* _[Link or event names]_
+* *Related customer feedback:* _[Link]_
+
+==== Definition of done
+
+* [ ] Positive cases for every acceptance criterion are met.
+* [ ] Negative cases for every acceptance criterion, and all agreed boundary, permission, and integration cases, are met.
+* [ ] Unit, integration, and end-to-end tests are added or updated as appropriate.
+* [ ] Code has been reviewed and merged according to team standards.
+* [ ] Feature is deployed/rolled out according to the team process.
+* [ ] Product owner or designated stakeholder has accepted the outcome.
+* [ ] Relevant documentation, analytics, monitoring, and alerts are updated.
+
+== Sample Example
+
+NOTE: Fictional example for reference. Keys, names and figures are illustrative.
+
+*Jira fields:* LOS-112 · Story · Epic LOS-100 · 5 points · High · Sprint 24 · los-borrower-portal, los-document-svc
+
+=== Borrowers can upload KYC and business documents online
+
+==== User story
+
+*As an* MSME borrower applying for a business loan, +
+*I want* to upload my KYC and business documents from the loan application screen, +
+*so that* I don't have to email or physically submit them to a relationship manager.
+
+==== Context
+
+* *Current behavior:* Borrowers email documents to their relationship manager, who attaches them to the application manually.
+* *Problem / opportunity:* About 35% of applications are returned to borrowers because documents are missing or unreadable, adding days to the process.
+* *Affected users:* MSME borrowers, relationship managers, credit officers.
+* *Business or product goal:* Supports epic LOS-100 — cut application completion time from 9 days to under 1 day.
+* *Constraints:* Documents must be encrypted at rest and in transit; aligned with RBI digital lending guidelines; files up to 10 MB.
+
+==== Expected outcome
+
+When this story is complete, a borrower can upload, view, and replace the required documents on the "Documents" step of their application, and cannot continue until all mandatory documents are uploaded.
+
+==== In scope
+
+* Upload of PAN, GST certificate, and last 6 months' bank statements
+* Mandatory document checklist on the "Documents" step
+* Replacing an uploaded document before submission
+
+==== Out of scope
+
+* Automatic data extraction (OCR) from documents
+* Document verification by credit officers (separate story)
+* Malware scanning (spike LOS-125)
+
+==== Acceptance criteria
+
+===== AC1: Borrower can upload a document
+
+*Positive cases*
+
+* [ ] Given I am logged in and on the "Documents" step of a draft application, when I upload a PDF of my PAN card under 10 MB, then it shows a progress bar and appears in the list with status "Uploaded", file name, and size.
+* [ ] Given I am on the "Documents" step, when I upload a JPG or PNG image of my GST certificate, then it is accepted and listed as "Uploaded".
+
+*Negative cases*
+
+* [ ] Given I select a `.docx` file, when I click "Upload", then I see "Only PDF, JPG or PNG files are allowed" and nothing is saved.
+* [ ] Given I select a file larger than 10 MB, when I click "Upload", then I see "File must be 10 MB or smaller" and nothing is saved.
+* [ ] Given the storage service is unavailable, when I upload a file, then I see "Upload failed. Please try again." and no partial document record is created.
+
+===== AC2: Mandatory documents must be uploaded before continuing
+
+*Positive cases*
+
+* [ ] Given I have uploaded PAN, GST certificate, and the last 6 months' bank statements, when I view the "Documents" step, then the "Continue" button is enabled.
+
+*Negative cases*
+
+* [ ] Given I have not uploaded all mandatory documents, when I view the "Documents" step, then "Continue" stays disabled and each missing document is marked "Required".
+* [ ] Given I delete a mandatory document after uploading it, when the list refreshes, then "Continue" is disabled again.
+
+===== AC3: Borrower can replace an uploaded document
+
+*Positive cases*
+
+* [ ] Given I have already uploaded a GST certificate, when I click "Replace" and upload a new file, then the new file replaces the old one and the old version is kept in the audit history.
+
+*Negative cases*
+
+* [ ] Given the replacement file fails validation (wrong type or too large), when I upload it, then the original document stays in place and I see the matching error message.
+* [ ] Given my application has been submitted, when I open the "Documents" step, then "Replace" and "Upload" are not available.
+
+==== Edge cases and boundaries
+
+* [ ] Minimum value: a 1 KB file is accepted.
+* [ ] Maximum value: a file of exactly 10 MB is accepted; 10 MB + 1 byte is rejected.
+* [ ] A 0-byte or corrupted file is rejected with "This file appears to be empty or damaged".
+* [ ] Uploading the same file twice for the same document type keeps one copy only.
+* [ ] Clicking "Upload" repeatedly while an upload is in progress does not create duplicate records.
+
+==== Permissions and security
+
+* [ ] Unauthenticated users cannot request an upload link or view documents.
+* [ ] A borrower cannot upload to or view documents on another borrower's application (`403`).
+* [ ] Expired upload links (older than 15 minutes) are rejected by storage.
+* [ ] Files with a mismatched content type (e.g., an `.exe` renamed to `.pdf`) are rejected without exposing internal errors.
+
+==== API / integration cases
+
+* [ ] `POST /api/v1/applications/\{id}/documents/upload-url` with a valid request returns `200` with a signed URL valid for 15 minutes.
+* [ ] Missing `docType` returns `400` with "docType is required".
+* [ ] Unsupported `docType` or content type returns `400` with a clear error message.
+* [ ] Request without a valid token returns `401`.
+* [ ] Unknown application ID returns `404`.
+* [ ] More than 30 upload-URL requests per minute per user returns `429` with a `Retry-After` header.
+* [ ] Storage timeout returns `503` and the portal shows "Upload failed. Please try again."
+* [ ] A malformed response from storage does not create a document record or expose stack traces.
+
+==== Dependencies
+
+* *Blocked by:* LOS-118 (Configure document storage and signed URL generation)
+* *Related to:* LOS-113 (Review and submit application), LOS-125 (Malware scanning spike)
+* *Requires:* Final Figma designs for the Documents step; GCS buckets per environment
+
+==== Resources
+
+* *Design:* Figma › MSME Borrower Portal v2 › Documents step
+* *PRD / requirement document:* Confluence › MSME › Digital Loan Application PRD
+* *API contract:* `los-document-svc` OpenAPI spec v1.3
+* *Data model / migration:* New `application_document` table (id, application_id, doc_type, storage_path, checksum, version, uploaded_at)
+* *Analytics events:* `document_upload_started`, `document_upload_succeeded`, `document_upload_failed`
+* *Related customer feedback:* RM feedback survey, Nov 2026
+
+==== Definition of done
+
+* [ ] Positive cases for AC1–AC3 are met.
+* [ ] Negative cases for AC1–AC3, and all boundary, permission, and integration cases, are met.
+* [ ] Unit, integration, and end-to-end tests are added or updated as appropriate.
+* [ ] Code has been reviewed and merged according to team standards.
+* [ ] Feature is deployed behind the `msme.document-upload.enabled` flag according to the team process.
+* [ ] Product owner has accepted the outcome.
+* [ ] Upload analytics events, monitoring, and alerts are in place.
