@@ -1,0 +1,82 @@
+= Engineering Standards and Templates
+:toc: left
+:toclevels: 2
+:sectanchors:
+:icons: font
+
+[abstract]
+Single entry point for the team's engineering standards and Jira templates. Start here and follow the links.
+
+== Standards
+
+[cols="2,4",options="header"]
+|===
+|Standard |What it covers
+
+|xref:standard/scrum-working-methodology.adoc[Scrum working methodology]
+|Roles, sprint cadence, board workflow, Definition of Ready and Done, backlog grooming, sprint planning, release management, retrospectives, and spillover management
+
+|xref:standard/code-release-management.adoc[Code release management]
+|Git branching strategy, which branch to pull from and where to raise PRs, commit messages, pull requests and code review, versioning, release and hotfix flows
+
+|xref:standard/java-maven-modular-monolith-structure.adoc[Java Maven modular monolith project structure]
+|Maven multi-module layout, module and layer responsibilities, dependency rules, communication between domain modules, data ownership, POM setup, testing, and build commands
+|===
+
+== Jira templates
+
+[cols="2,4",options="header"]
+|===
+|Template |Use for
+
+|xref:template/jira-issue-guidelines.adoc[Jira issue guidelines]
+|Which template to use, Jira fields by issue type, naming conventions, and bug severity levels
+
+|xref:template/epic-template.adoc[Epic template]
+|Large business outcome spanning multiple sprints
+
+|xref:template/story-template.adoc[Story template]
+|User-facing value deliverable within one sprint (5 story points or less)
+
+|xref:template/task-template.adoc[Task template]
+|Technical, operational, or research (spike) work
+
+|xref:template/bug-template.adoc[Bug template]
+|Deviation from expected behavior
+|===
+
+== Folder layout
+
+[source,text]
+----
+docs/
+├── index.adoc                                    This page (source)
+├── index.html                                    This page (generated)
+├── generated/                                    Generated HTML for every other document
+│   ├── standard/*.html
+│   └── template/*.html
+├── .claude/skills/update-document/               Skill and scripts that regenerate the HTML
+├── standard/
+│   ├── scrum-working-methodology.adoc
+│   ├── code-release-management.adoc
+│   └── java-maven-modular-monolith-structure.adoc
+└── template/
+    ├── jira-issue-guidelines.adoc
+    ├── epic-template.adoc
+    ├── story-template.adoc
+    ├── task-template.adoc
+    └── bug-template.adoc
+----
+
+== Contributing
+
+Changes to these documents go through a pull request like code, following xref:standard/code-release-management.adoc[Code release management]. Use the `docs` commit type, for example `docs(LOS-160): add spike guidance to task template`.
+
+Edit only the `.adoc` sources. After any change, regenerate the HTML with the `/update-document` skill in Claude Code, or run:
+
+[source,bash]
+----
+.claude/skills/update-document/scripts/build-docs.sh .
+----
+
+The script rebuilds `index.html` and the `generated/` folder, treats AsciiDoc warnings as errors, and checks every link. Never edit the generated HTML by hand.

@@ -1,0 +1,268 @@
+= Epic Template
+:toc: left
+:toclevels: 3
+:sectanchors:
+:icons: font
+:home: ../index.adoc
+:experimental:
+
+link:{home}[Home] | xref:jira-issue-guidelines.adoc[Jira issue guidelines]
+
+[abstract]
+Use an Epic for a large business outcome that spans multiple sprints.
+
+TIP: Copy the *Template* section into the Jira description, replace the _[placeholders]_, and delete optional sections that don't apply.
+
+== Template
+
+=== _[Epic title: business outcome]_
+
+==== Epic summary
+
+*For* _[user/persona]_, +
+*who* _[need or problem]_, +
+*this epic delivers* _[capability]_, +
+*so that* _[business outcome]_.
+
+==== Context
+
+* *Current state:* _[What happens today.]_
+* *Problem / opportunity:* _[Why this work matters now.]_
+* *Affected users:* _[Who is impacted.]_
+* *Business or product goal:* _[OKR / initiative this supports.]_
+* *Constraints:* _[Compliance, regulatory, performance, security, platform, data, or budget constraints.]_
+
+==== Expected outcome
+
+When this epic is complete, _[describe the end state from the business/user perspective]_.
+
+==== Success metrics
+
+[cols="1,1,1,2",options="header"]
+|===
+|Metric |Baseline |Target |Measured by
+
+|_[Metric]_ |_[Current value]_ |_[Target value]_ |_[Data source / event]_
+|===
+
+==== In scope
+
+* _[Capability or workflow included]_
+* _[Included integration or channel]_
+
+==== Out of scope
+
+* _[Explicitly excluded capability]_
+* _[Future or separately tracked epic]_
+
+==== Child stories
+
+NOTE: Each story should be 5 points or less; split anything larger before it enters a sprint.
+
+* [ ] _[Jira ticket]_ _[Story title]_
+* [ ] _[Jira ticket]_ _[Story title]_
+* [ ] _[Jira ticket]_ _[Story title]_
+
+==== Acceptance criteria
+
+NOTE: Add one block per epic-level acceptance criterion (AC1, AC2 ...). Each criterion has its own positive and negative cases. Story-level detail belongs in the child stories.
+
+===== AC1: _[Criterion title — business capability or end-to-end journey]_
+
+*Positive cases*
+
+* [ ] Given _[precondition]_, when _[user completes journey]_, then _[business outcome is achieved]_.
+
+*Negative cases*
+
+* [ ] Given _[invalid, incomplete, or failure condition]_, when _[user action]_, then _[expected safe behavior]_ and _[no data is lost]_.
+
+===== AC2: _[Criterion title]_
+
+*Positive cases*
+
+* [ ] Given _[precondition]_, when _[action]_, then _[expected result]_.
+
+*Negative cases*
+
+* [ ] Given _[invalid condition]_, when _[action]_, then _[expected error or safe behavior]_.
+
+==== Non-functional requirements
+
+* [ ] *Security / compliance:* _[Encryption, access control, regulatory requirement.]_
+* [ ] *Performance:* _[Response time / throughput target.]_
+* [ ] *Availability:* _[Uptime target.]_
+* [ ] *Audit / data retention:* _[What is logged and how long data is kept.]_
+* [ ] *Accessibility:* _[Standard to meet.]_
+
+==== Risks and assumptions
+
+[cols="2,1,2",options="header"]
+|===
+|Risk / assumption |Impact |Mitigation
+
+|_[Risk or assumption]_ |_[High/Medium/Low — effect]_ |_[Plan]_
+|===
+
+==== Dependencies
+
+* *Blocked by:* _[Jira ticket]_
+* *Blocks:* _[Jira ticket]_
+* *Related to:* _[Jira ticket]_
+* *Requires:* _[Team, vendor, API, decision, or approval]_
+
+==== Resources
+
+* *PRD / requirement document:* _[Link]_
+* *Design:* _[Figma/design link]_
+* *Architecture / ADR:* _[Link]_
+* *Analytics / dashboard:* _[Link]_
+* *Related customer feedback:* _[Link]_
+
+==== Definition of done
+
+* [ ] All child stories are done and accepted.
+* [ ] Epic acceptance criteria and non-functional requirements are met.
+* [ ] Success metrics are instrumented and being tracked.
+* [ ] Security and compliance sign-off is obtained.
+* [ ] Documentation, runbooks, monitoring, and alerts are updated.
+* [ ] Released to production and stakeholders are notified.
+
+== Sample Example
+
+NOTE: Fictional example for reference. Keys, names and figures are illustrative.
+
+*Jira fields:* LOS-100 · Epic · High · Fix Version 3.0.0 · 05-Jan-2027 to 27-Feb-2027 · los-borrower-portal, los-application-svc, los-document-svc
+
+=== Digital loan application for MSME borrowers
+
+==== Epic summary
+
+*For* MSME owners, +
+*who* today must apply for business loans through paper forms and a relationship manager, +
+*this epic delivers* an end-to-end online loan application journey, +
+*so that* borrowers can apply in under a day without visiting a branch.
+
+==== Context
+
+* *Current state:* Applications are submitted through relationship managers using paper forms and email.
+* *Problem / opportunity:* Average time to a complete application is 9 days; 35% of applications come back for missing or incorrect documents. Competitors already offer digital journeys.
+* *Affected users:* MSME borrowers, relationship managers, credit officers.
+* *Business or product goal:* FY27 OKR — "Grow MSME disbursals 2x through digital channels."
+* *Constraints:* RBI digital lending guidelines; documents encrypted at rest and in transit; web responsive only (no native apps).
+
+==== Expected outcome
+
+When this epic is complete, an MSME borrower can register, enter business details, upload documents, submit an application, and track its status online, and credit officers receive complete applications.
+
+==== Success metrics
+
+[cols="1,1,1,2",options="header"]
+|===
+|Metric |Baseline |Target |Measured by
+
+|Application completion time |9 days |< 1 day |Application created → submitted timestamp
+|Applications returned for missing documents |35% |< 10% |Credit officer rework flag
+|Share of MSME applications submitted digitally |0% |40% in 3 months |Channel field on application
+|Drop-off at document upload |n/a |< 25% |Product analytics funnel
+|===
+
+==== In scope
+
+* Borrower registration with mobile OTP
+* Business and promoter details form
+* KYC and business document upload
+* Application review, submission, and status tracking
+
+==== Out of scope
+
+* Underwriting and credit decisioning (LOS-200)
+* Loan disbursal and e-sign
+* Native mobile apps
+
+==== Child stories
+
+NOTE: Each story should be 5 points or less; split anything larger before it enters a sprint.
+
+* [ ] LOS-110 Borrower registration with mobile OTP
+* [ ] LOS-111 Capture business and promoter details
+* [ ] LOS-112 Borrowers can upload KYC and business documents online
+* [ ] LOS-113 Review and submit application
+* [ ] LOS-114 Track application status
+
+==== Acceptance criteria
+
+===== AC1: Borrowers can apply fully online
+
+*Positive cases*
+
+* [ ] Given a new MSME borrower, when they register, enter business details, upload documents, and submit, then the application is created with status "Submitted" and they receive an SMS confirmation.
+* [ ] Given a borrower saved a draft, when they log in again, then they resume from the step where they left off.
+
+*Negative cases*
+
+* [ ] Given mandatory details or documents are missing, when the borrower tries to submit, then submission is blocked and the missing items are listed.
+* [ ] Given PAN or GSTIN verification fails, when the borrower submits, then they see a clear message and the application stays as a draft.
+
+===== AC2: Submitted applications reach credit officers complete
+
+*Positive cases*
+
+* [ ] Given a submitted application, when it is routed, then it appears in the credit officer queue with all mandatory documents attached, without RM intervention.
+
+*Negative cases*
+
+* [ ] Given the GST verification API is unavailable at submission, when the borrower submits, then the application is accepted with status "Pending verification", retried automatically, and not lost.
+
+===== AC3: Success metrics are tracked
+
+*Positive cases*
+
+* [ ] Given applications are being submitted, when the product team opens the MSME dashboard, then completion time and drop-off by step are visible.
+
+*Negative cases*
+
+* [ ] Given an analytics event fails to send, when the borrower continues, then their journey is not interrupted.
+
+==== Non-functional requirements
+
+* [ ] *Security / compliance:* Documents encrypted at rest and in transit; access logged; RBI digital lending guidelines met.
+* [ ] *Performance:* Pages load in under 2 s at p95; 500 concurrent applicants supported.
+* [ ] *Availability:* 99.5% uptime during business hours.
+* [ ] *Audit / data retention:* Every status change recorded in the audit trail; documents retained per the data retention policy.
+* [ ] *Accessibility:* WCAG 2.1 AA.
+
+==== Risks and assumptions
+
+[cols="2,1,2",options="header"]
+|===
+|Risk / assumption |Impact |Mitigation
+
+|GST verification API has rate limits |High — submissions may fail at peak |Queue and retry with backoff; cache successful results
+|Borrowers upload unreadable scans |Medium — rework for credit team |Client-side quality checks; clear upload guidance
+|Assumption: borrowers have a mobile number linked to PAN |Medium |Fallback to RM-assisted onboarding
+|===
+
+==== Dependencies
+
+* *Blocked by:* Identity team OTP service (IDN-42)
+* *Blocks:* LOS-200 (Underwriting workbench)
+* *Related to:* LOS-125 (Malware scanning spike)
+* *Requires:* PAN and GST verification API contracts; SMS gateway; InfoSec review
+
+==== Resources
+
+* *PRD / requirement document:* Confluence › MSME › Digital Loan Application PRD
+* *Design:* Figma › MSME Borrower Portal v2
+* *Architecture / ADR:* ADR-014 Document storage on GCS
+* *Analytics / dashboard:* MSME product funnel dashboard
+* *Related customer feedback:* RM feedback survey, Nov 2026
+
+==== Definition of done
+
+* [ ] LOS-110 to LOS-114 are done and accepted.
+* [ ] Epic acceptance criteria and non-functional requirements are met.
+* [ ] Success metrics are instrumented and being tracked.
+* [ ] InfoSec and Compliance sign-off is obtained.
+* [ ] Borrower FAQ, RM runbook, monitoring, and alerts are in place.
+* [ ] Released to production in 3.0.0 and stakeholders are notified.

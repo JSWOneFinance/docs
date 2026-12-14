@@ -1,0 +1,668 @@
+= Java Maven Modular Monolith Project Structure
+:toc: left
+:toclevels: 3
+:sectnums:
+:sectanchors:
+:icons: font
+:home: ../index.adoc
+
+link:{home}[Home] | xref:code-release-management.adoc[Code release management]
+
+[abstract]
+Standard Maven multi-module layout for a Java 21 / Quarkus modular monolith: one deployable application made of independent business modules with strict, build-enforced layer and module boundaries.
+
+== Goals
+
+* *One deployable:* a single application artifact and container image.
+* *Modular inside:* each business capability (bounded context) is its own Maven module with its own entities, services, and tables.
+* *Layered:* REST, orchestration, domain logic, and data access live in separate layers with one-way dependencies.
+* *Enforced boundaries:* module and layer rules are checked by the build, not left to code review.
+* *Extractable:* any domain module, together with its endpoints, can later be moved into its own service without rewriting it.
+
+== Technology baseline
+
+[cols="1,3",options="header"]
+|===
+|Concern |Standard
+
+|Language |Java 21
+|Framework |Quarkus (Spring Boot 3.x only for existing applications; never mix in one project)
+|Build |Maven multi-module with a parent POM
+|Persistence |Hibernate ORM with Panache; schema managed by DDL scripts (no auto-generation)
+|Mapping / boilerplate |MapStruct, Lombok
+|Validation |Jakarta Validation
+|API docs |OpenAPI / Swagger UI
+|Testing |JUnit 5, Mockito, REST Assured, Testcontainers / Quarkus Dev Services, ArchUnit
+|Coverage |JaCoCo, minimum 80%
+|Deployment |Docker image on GCP Cloud Run, built by Cloud Build
+|===
+
+== Repository layout
+
+`\{prefix}` is the project identifier (example: `jofl-los` for the loan origination system). The base Java package is `com.jofl.los`.
+
+[source,text]
+----
+jofl-los/
+├── pom.xml                              Parent and aggregator POM (packaging: pom)
+├── cloudbuild.yaml                      CI/CD pipeline
+├── README.adoc                          How to build, run, and test
+├── CODEOWNERS                           Module owners for PR reviews
+├── .github/pull_request_template.md     PR template
+│
+├── jofl-los-core/                       DTOs, enums, exceptions, constants, events, utilities (pure Java)
+├── jofl-los-domain-base/                BaseEntity, audit listener, encryption converters, shared JPA config
+│
+├── jofl-los-domain-application/         Bounded context: loan application
+├── jofl-los-domain-document/            Bounded context: borrower documents
+├── jofl-los-domain-underwriting/        Bounded context: credit underwriting
+│
+├── jofl-los-security/                   OIDC, PKI, API key validation, SecurityContext
+├── jofl-los-integration/                External REST clients, Pub/Sub, anti-corruption mappers (optional)
+│
+├── jofl-los-aggregate-users/            REST endpoints for users (SSO)
+├── jofl-los-aggregate-system/           REST endpoints for systems (PKI)
+│
+├── jofl-los-service/                    Deployable application: main class, configuration, Dockerfile
+├── jofl-los-architecture-tests/         ArchUnit rules for module and layer boundaries
+│
+└── jofl-los-database-queries/           DDL and migration scripts (not a Maven module)
+    ├── application/
+    ├── document/
+    └── underwriting/
+----
+
+== Modules and responsibilities
+
+[cols="2,3,2",options="header"]
+|===
+|Module |Contains |Must not contain
+
+|`\{prefix}-core`
+|Shared request/response DTOs, enums, `ApiStatus`, exception classes, constants, domain event classes, stateless utilities
+|Any framework dependency (pure Java only)
+
+|`\{prefix}-domain-base`
+|`BaseEntity`, `EntityAuditListener`, PII encryption converters, shared JPA configuration, ID generators
+|Business entities or logic
+
+|`\{prefix}-domain-<context>`
+|Entities, repositories, service interfaces and implementations, MapStruct mappers, domain enums and state machines for one bounded context
+|HTTP types, security code, references to other domain modules
+
+|`\{prefix}-security`
+|OIDC token validation, PKI signature verification, API key validation, role resolution, `SecurityContext`
+|Business logic
+
+|`\{prefix}-integration`
+|REST clients for external systems, Pub/Sub publishers and subscribers, webhook receivers, anti-corruption mappers
+|Internal business rules
+
+|`\{prefix}-aggregate-users`
+|SSO-secured REST controllers (interface + impl), service wrappers that orchestrate domains, exception mappers
+|Entities, repositories, business rules
+
+|`\{prefix}-aggregate-system`
+|PKI-secured REST controllers for machine-to-machine APIs, service wrappers, exception mappers
+|Entities, repositories, business rules
+
+|`\{prefix}-service`
+|Quarkus main class, `application.yaml`, profiles, `Dockerfile`, health checks
+|Business logic of any kind
+
+|`\{prefix}-architecture-tests`
+|ArchUnit tests that verify the dependency rules below
+|Production code
+|===
+
+== Dependency rules
+
+Dependencies are strictly one-way. Cycles are not allowed.
+
+[source,text]
+----
+                    {prefix}-service
+                   /                \
+   {prefix}-aggregate-users   {prefix}-aggregate-system
+          |      \                 /      |
+          |       {prefix}-security       |
+          |                               |
+          +-----------+-------+-----------+
+                      |       |
+     {prefix}-domain-application  {prefix}-domain-document  ...  {prefix}-integration
+                      \       |       /
+                     {prefix}-domain-base
+                              |
+                        {prefix}-core
+----
+
+[cols="2,3,3",options="header"]
+|===
+|Module |May depend on |Must not depend on
+
+|`core` |JDK, Lombok, Jakarta Validation annotations |Any other project module or framework
+|`domain-base` |`core` |Domain, security, aggregate modules
+|`domain-<context>` |`core`, `domain-base` |*Other domain modules*, `security`, aggregates, `integration`
+|`security` |`core` |Domain and aggregate modules
+|`integration` |`core` |Domain and aggregate modules
+|`aggregate-users` / `aggregate-system` |`core`, domain modules, `security`, `integration` |Each other, `service`
+|`service` |Aggregate modules (and transitively everything below) |—
+|===
+
+IMPORTANT: *Domain modules never depend on each other.* This is the rule that keeps the monolith modular. When one business capability needs another, use the patterns in <<cross-module>>.
+
+== Layers and packages
+
+=== Request flow
+
+[source,text]
+----
+HTTP request
+   │
+   ▼
+Controller interface + impl      (aggregate module)  validation, roles, @Transactional (Quarkus), one-line delegation
+   │
+   ▼
+Service wrapper                  (aggregate module)  orchestrates one or more domain services
+   │
+   ▼
+Service interface + impl         (domain module)     business rules, state transitions, no HTTP types
+   │            │
+   ▼            ▼
+Repository    Mapper             (domain module)     data access only / DTO ↔ entity conversion
+   │
+   ▼
+Entity → database tables owned by this domain
+----
+
+=== Package structure
+
+Base package per module: `com.jofl.los.<module>` (for example `com.jofl.los.document`). Use only the packages a module needs.
+
+[source,text]
+----
+com.jofl.los.<module>/
+├── config/          Configuration beans and @ConfigMapping interfaces
+├── constants/       Static final constants, one class per concern
+├── controller/      REST controller interfaces and impls (aggregate modules only)
+├── converter/       JPA AttributeConverters, custom serializers
+├── dto/
+│   ├── request/     Inbound request DTOs
+│   └── response/    Outbound response DTOs
+├── entity/          JPA entities (domain modules only)
+├── enums/           Enumerations and state machines
+├── event/           Domain event classes (core module only)
+├── exception/       Custom exceptions
+│   └── mapper/      Exception mappers (aggregate modules only)
+├── filter/          Request filters (security / aggregate modules)
+├── generator/       Custom ID generators
+├── mapper/          MapStruct abstract mapper classes
+├── repository/      Panache repositories (domain modules only)
+├── service/         Service interfaces
+│   └── impl/        Service implementations
+├── wrapper/         Service wrappers (aggregate modules only)
+└── util/            Stateless utility classes
+----
+
+Never create `misc/`, `helper/`, or `common/` packages. Test packages mirror source packages exactly.
+
+=== Example: domain module
+
+[source,text]
+----
+jofl-los-domain-document/
+├── pom.xml
+└── src/
+    ├── main/java/com/jofl/los/document/
+    │   ├── entity/ApplicationDocument.java
+    │   ├── enums/DocumentStatus.java
+    │   ├── mapper/ApplicationDocumentMapper.java
+    │   ├── repository/ApplicationDocumentRepository.java
+    │   ├── service/DocumentService.java
+    │   ├── service/impl/DocumentServiceImpl.java
+    │   └── config/DocumentStorageConfig.java
+    └── test/java/com/jofl/los/document/
+        └── service/impl/DocumentServiceImplTest.java
+----
+
+=== Example: aggregate module
+
+[source,text]
+----
+jofl-los-aggregate-users/
+├── pom.xml
+└── src/
+    ├── main/java/com/jofl/los/users/
+    │   ├── controller/DocumentController.java          Interface: @Path, @RolesAllowed, @Operation, @Valid
+    │   ├── controller/impl/DocumentControllerImpl.java  Impl: @Transactional, delegates to wrapper
+    │   ├── wrapper/DocumentServiceWrapper.java          Orchestrates document + application services
+    │   └── exception/mapper/GlobalExceptionMapper.java
+    └── test/java/com/jofl/los/users/
+        └── controller/impl/ITDocumentController.java
+----
+
+=== Example: deployable service module
+
+[source,text]
+----
+jofl-los-service/
+├── pom.xml
+├── Dockerfile
+└── src/
+    ├── main/java/com/jofl/los/LosApplication.java
+    ├── main/resources/application.yaml
+    └── test/java/com/jofl/los/ITApplicationStartup.java
+----
+
+[[cross-module]]
+== Communication between domain modules
+
+[cols="1,2,2",options="header"]
+|===
+|Need |Pattern |Example
+
+|Synchronous read or orchestration across domains
+|*Service wrapper* in the aggregate module calls each domain's service interface
+|`ApplicationServiceWrapper.submit()` calls `DocumentService.verifyMandatoryDocuments()` then `ApplicationService.submit()`
+
+|React to something that happened in another domain (same transaction or after commit)
+|*In-process event*: event class in `core/event`, fired with CDI `Event<T>`, observed with `@Observes` / `@ObservesAsync` in the other domain
+|`DocumentUploadedEvent` fired by the document domain, observed by the application domain to update checklist status
+
+|Communicate with an external system or another deployable
+|*Integration module*: REST client or Pub/Sub publisher behind an interface
+|PAN verification client, `LoanSubmittedMessage` published to Pub/Sub
+|===
+
+Rules:
+
+* Domains share data only through DTOs and events from `core`, never through entities.
+* Event observers must be idempotent and must not throw back into the publisher's transaction unless failing it is intended.
+* Use `@Observes(during = TransactionPhase.AFTER_SUCCESS)` for side effects that must only happen after a successful commit.
+
+== Data ownership
+
+* Each domain owns its tables, prefixed `jofl_los_<domain>_` (for example `jofl_los_document_application_document`).
+* A domain's repositories access only its own tables.
+* No foreign keys or joins across domain tables. Reference another domain's records by their string ID and fetch details through the owning domain's service.
+* DDL scripts live in `jofl-los-database-queries/<domain>/` and are versioned, for example `V3.0.0_01__create_application_document.sql`.
+* Hibernate schema generation is always `none`.
+
+== Maven configuration
+
+=== Parent POM
+
+The parent POM is the only place where versions, plugins, and shared rules are defined.
+
+[source,xml]
+----
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.jofl.los</groupId>
+  <artifactId>jofl-los</artifactId>
+  <version>3.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <modules>
+    <module>jofl-los-core</module>
+    <module>jofl-los-domain-base</module>
+    <module>jofl-los-domain-application</module>
+    <module>jofl-los-domain-document</module>
+    <module>jofl-los-domain-underwriting</module>
+    <module>jofl-los-security</module>
+    <module>jofl-los-integration</module>
+    <module>jofl-los-aggregate-users</module>
+    <module>jofl-los-aggregate-system</module>
+    <module>jofl-los-service</module>
+    <module>jofl-los-architecture-tests</module>
+  </modules>
+
+  <properties>
+    <maven.compiler.release>21</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- Use the current approved versions -->
+    <quarkus.platform.version>3.17.5</quarkus.platform.version>
+    <lombok.version>1.18.36</lombok.version>
+    <mapstruct.version>1.6.3</mapstruct.version>
+    <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
+    <archunit.version>1.3.0</archunit.version>
+    <jacoco.minimum.coverage>0.80</jacoco.minimum.coverage>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>io.quarkus.platform</groupId>
+        <artifactId>quarkus-bom</artifactId>
+        <version>${quarkus.platform.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <!-- Internal modules: always ${project.version} -->
+      <dependency>
+        <groupId>com.jofl.los</groupId>
+        <artifactId>jofl-los-core</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <!-- ... one entry per internal module ... -->
+      <dependency>
+        <groupId>org.mapstruct</groupId>
+        <artifactId>mapstruct</artifactId>
+        <version>${mapstruct.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok</artifactId>
+        <version>${lombok.version}</version>
+        <scope>provided</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <configuration>
+            <parameters>true</parameters>
+            <annotationProcessorPaths>
+              <path>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok</artifactId>
+                <version>${lombok.version}</version>
+              </path>
+              <path>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct-processor</artifactId>
+                <version>${mapstruct.version}</version>
+              </path>
+              <path>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok-mapstruct-binding</artifactId>
+                <version>${lombok-mapstruct-binding.version}</version>
+              </path>
+            </annotationProcessorPaths>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>io.quarkus.platform</groupId>
+          <artifactId>quarkus-maven-plugin</artifactId>
+          <version>${quarkus.platform.version}</version>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+
+    <plugins>
+      <!-- Unit tests: *Test.java   Integration tests: IT*.java -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals><goal>integration-test</goal><goal>verify</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- Coverage gate: build fails below 80% -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <!-- prepare-agent, report, and check executions with ${jacoco.minimum.coverage} -->
+      </plugin>
+      <!-- Java version, Maven version, dependency convergence, no snapshot deps in releases -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>
+----
+
+=== Library module POM (domain example)
+
+Every module except `service` is a plain JAR. Library modules need a Jandex index so Quarkus discovers their CDI beans and entities.
+
+[source,xml]
+----
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.jofl.los</groupId>
+    <artifactId>jofl-los</artifactId>
+    <version>3.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>jofl-los-domain-document</artifactId>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.jofl.los</groupId>
+      <artifactId>jofl-los-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.jofl.los</groupId>
+      <artifactId>jofl-los-domain-base</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-hibernate-orm-panache</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.mapstruct</groupId>
+      <artifactId>mapstruct</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>io.smallrye</groupId>
+        <artifactId>jandex-maven-plugin</artifactId>
+        <executions>
+          <execution><id>make-index</id><goals><goal>jandex</goal></goals></execution>
+        </executions>
+      </plugin>
+      <!-- Ban dependencies on other domain modules -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>no-cross-domain-dependencies</id>
+            <goals><goal>enforce</goal></goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <excludes>
+                    <exclude>com.jofl.los:jofl-los-domain-*</exclude>
+                    <exclude>com.jofl.los:jofl-los-security</exclude>
+                    <exclude>com.jofl.los:jofl-los-aggregate-*</exclude>
+                  </excludes>
+                  <includes>
+                    <include>com.jofl.los:jofl-los-domain-base</include>
+                  </includes>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
+----
+
+=== Deployable service module POM
+
+Only `jofl-los-service` uses the Quarkus Maven plugin to build the runnable application.
+
+[source,xml]
+----
+<artifactId>jofl-los-service</artifactId>
+
+<dependencies>
+  <dependency>
+    <groupId>com.jofl.los</groupId>
+    <artifactId>jofl-los-aggregate-users</artifactId>
+  </dependency>
+  <dependency>
+    <groupId>com.jofl.los</groupId>
+    <artifactId>jofl-los-aggregate-system</artifactId>
+  </dependency>
+  <dependency>
+    <groupId>io.quarkus</groupId>
+    <artifactId>quarkus-smallrye-health</artifactId>
+  </dependency>
+  <dependency>
+    <groupId>io.quarkus</groupId>
+    <artifactId>quarkus-smallrye-openapi</artifactId>
+  </dependency>
+</dependencies>
+
+<build>
+  <plugins>
+    <plugin>
+      <groupId>io.quarkus.platform</groupId>
+      <artifactId>quarkus-maven-plugin</artifactId>
+      <extensions>true</extensions>
+      <executions>
+        <execution>
+          <goals><goal>build</goal><goal>generate-code</goal><goal>generate-code-tests</goal></goals>
+        </execution>
+      </executions>
+    </plugin>
+  </plugins>
+</build>
+----
+
+== Configuration
+
+* One `application.yaml` in `jofl-los-service`, with Quarkus profiles `%dev`, `%test`, and `%prod`.
+* Each domain reads its settings through a `@ConfigMapping` interface with its own prefix, for example `los.document.*`.
+* Secrets come from environment variables or GCP Secret Manager; never from files in the repository.
+* Caching is profile-aware: Caffeine for `%dev` and `%test`, Redis for `%prod`. Every cache has an explicit TTL.
+
+[source,yaml]
+----
+los:
+  document:
+    bucket-name: ${GCS_BUCKET_NAME}
+    signed-url-ttl-minutes: 15
+    max-file-size-mb: 10
+quarkus:
+  hibernate-orm:
+    database:
+      generation: none
+----
+
+== Testing
+
+[cols="2,2,3",options="header"]
+|===
+|Test type |Where |Rules
+
+|Unit tests (`*Test`)
+|Every module, mirroring the source package
+|Mock collaborators; one behavior per test; name `method_scenario_expectedResult`
+
+|Integration tests (`IT*`)
+|Aggregate and service modules
+|`@QuarkusTest` with Dev Services / Testcontainers for PostgreSQL and Redis; database reset between tests
+
+|Architecture tests
+|`jofl-los-architecture-tests`
+|ArchUnit rules for module and layer boundaries; run in every build
+|===
+
+.Example ArchUnit rules
+[source,java]
+----
+@AnalyzeClasses(packages = "com.jofl.los")
+class ITModuleBoundaries {
+
+    @ArchTest
+    static final ArchRule domainsAreIndependent =
+        slices().matching("com.jofl.los.(application|document|underwriting)..")
+                .should().notDependOnEachOther();
+
+    @ArchTest
+    static final ArchRule domainsHaveNoHttpTypes =
+        noClasses().that().resideInAnyPackage("com.jofl.los.(application|document|underwriting)..")
+                   .should().dependOnClassesThat()
+                   .resideInAnyPackage("jakarta.ws.rs..", "org.jboss.resteasy..");
+
+    @ArchTest
+    static final ArchRule repositoriesOnlyUsedByServices =
+        classes().that().resideInAPackage("..repository..")
+                 .should().onlyBeAccessed().byAnyPackage("..repository..", "..service..");
+
+    @ArchTest
+    static final ArchRule controllersOnlyCallWrappers =
+        classes().that().resideInAPackage("..controller..")
+                 .should().onlyDependOnClassesThat()
+                 .resideOutsideOfPackages("..repository..", "..entity..");
+}
+----
+
+== Build and run
+
+[cols="2,3",options="header"]
+|===
+|Task |Command
+
+|Full build with tests and coverage |`mvn clean verify`
+|Run locally in dev mode (live reload) |`mvn -pl jofl-los-service -am quarkus:dev`
+|Build and test one module and what it depends on |`mvn -pl jofl-los-domain-document -am verify`
+|Build the deployable JAR |`mvn -pl jofl-los-service -am package -DskipTests`
+|Build the container image |`docker build -f jofl-los-service/Dockerfile -t jofl-los:<version> .`
+|Set the version on all modules |`mvn versions:set -DnewVersion=<version> -DprocessAllModules -DgenerateBackupPoms=false`
+|===
+
+Branching, versioning, and release steps are in xref:code-release-management.adoc[Code release management].
+
+== Naming conventions
+
+[cols="1,2,2",options="header"]
+|===
+|Item |Convention |Example
+
+|Maven groupId |`com.<org>.<project>` |`com.jofl.los`
+|Maven artifactId |`\{prefix}-<layer>[-<context>]` |`jofl-los-domain-document`
+|Java package |`com.<org>.<project>.<module>.<layer-package>` |`com.jofl.los.document.service.impl`
+|Table |`\{prefix_with_underscores}_<domain>_<entity>` |`jofl_los_document_application_document`
+|Config prefix |`<project>.<domain>` |`los.document`
+|REST path |`/api/<resource>/v<n>` |`/api/documents/v1`
+|Unit test class |`<ClassUnderTest>Test` |`DocumentServiceImplTest`
+|Integration test class |`IT<ClassUnderTest>` |`ITDocumentController`
+|===
+
+== Adding a new domain module
+
+. Agree the bounded context and its owner with the architecture team.
+. Create `\{prefix}-domain-<context>` with the standard packages and the library module POM (Jandex index and the cross-domain enforcer rule).
+. Add the module to the parent `<modules>` and `<dependencyManagement>`.
+. Add its tables under `jofl-los-database-queries/<context>/` with the `jofl_los_<context>_` prefix.
+. Expose endpoints through controllers and service wrappers in the relevant aggregate module.
+. Add the context to the ArchUnit slice rules in `jofl-los-architecture-tests`.
+. Add the module owner to `CODEOWNERS`.
+
+== Review checklist
+
+* [ ] No domain module depends on another domain module.
+* [ ] Domain modules contain no HTTP, JAX-RS, or security types.
+* [ ] Controllers only delegate to service wrappers; no business logic.
+* [ ] Entities are never returned from REST endpoints; responses use DTOs and the standard `ApiResponse` envelope.
+* [ ] Each domain accesses only its own tables; no cross-domain foreign keys.
+* [ ] Cross-domain reactions use events from `core`, and observers are idempotent.
+* [ ] Library modules are Jandex-indexed; only the service module uses the Quarkus build plugin.
+* [ ] `mvn clean verify` passes, including ArchUnit rules and the 80% coverage gate.

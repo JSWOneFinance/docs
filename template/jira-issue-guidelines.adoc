@@ -1,0 +1,106 @@
+= Jira Issue Guidelines
+:toc: left
+:toclevels: 2
+:sectanchors:
+:icons: font
+:home: ../index.adoc
+
+link:{home}[Home]
+
+[abstract]
+How to use the Jira issue templates on the Scrum board: which template to pick, how to fill in the Jira fields, naming conventions, and bug severity levels.
+
+== Issue templates
+
+All templates follow the same structure as the team's story template: a title, a short summary, *Context*, *Expected outcome*, *In scope / Out of scope*, one or more numbered acceptance criteria (AC1, AC2 ...), each with its own Given/When/Then *Positive cases* and *Negative cases*, *Dependencies*, *Resources*, and *Definition of done*.
+
+Copy the *Template* section into the Jira description, replace the _[placeholders]_, and delete optional sections that don't apply. Fill in the Jira fields using <<jira-fields>>.
+
+[cols="2,1,3",options="header"]
+|===
+|Template |Issue type |Use for
+
+|xref:epic-template.adoc[Epic template]
+|Epic
+|Large business outcome spanning multiple sprints
+
+|xref:story-template.adoc[Story template]
+|Story
+|User-facing value deliverable within one sprint
+
+|xref:task-template.adoc[Task template]
+|Task / Sub-task / Spike
+|Technical, operational, or research work
+
+|xref:bug-template.adoc[Bug template]
+|Bug
+|Deviation from expected behavior
+|===
+
+== Sample examples
+
+Each template ends with a filled-in *Sample Example*. The samples are fictional and linked so they read as one piece of work:
+
+[source,text]
+----
+LOS-100  Epic   Digital Loan Application for MSME Borrowers
+ └── LOS-112  Story  Borrowers can upload KYC and business documents online
+      ├── LOS-118  Task   Configure document storage and signed URL generation
+      └── LOS-131  Bug    Bank statement upload fails for PDFs larger than 5 MB
+LOS-125  Spike  Evaluate malware scanning options (under LOS-100)
+----
+
+== Hierarchy
+
+[source,text]
+----
+Epic
+ ├── Story
+ │    ├── Sub-task
+ │    └── Bug (found during story development)
+ ├── Task
+ └── Bug
+----
+
+== Conventions
+
+* *Summary lines:* Epics and stories are outcome-focused; tasks are verb-first; bugs are `[Module] what is broken`.
+* *Story points:* Fibonacci (1, 2, 3, 5, 8, 13). *Split anything above 5* before it enters a sprint.
+* *Linking:* Always link a story to its epic, and a bug to the story or epic it affects.
+* *Branches and commits:* Use the Jira key in branch names and commit messages, as described in xref:../standard/code-release-management.adoc[Code release management].
+* *Sensitive data:* Never paste PII, passwords, tokens, or customer financial data into issues. Use IDs or masked values.
+
+[[jira-fields]]
+== Jira fields by issue type
+
+[cols="2,2,2,2,2",options="header"]
+|===
+|Field |Epic |Story |Task / Sub-task |Bug
+
+|*Summary* |Business outcome |Outcome-focused |Verb-first |`[Module] What is broken — when/where`
+|*Parent / Epic link* |— |Epic |Story or epic |Story or epic it affects
+|*Story points* |— |Fibonacci, max 5 |Only if the team points tasks |Only if the team points bugs
+|*Original estimate* |— |Optional |Hours (sub-task ≤ 1 day) |Optional
+|*Priority* |Required |Required |Required |Required (business urgency)
+|*Severity* |— |— |— |Required (see <<severity>>)
+|*Sprint* |— |Required when committed |Required when committed |Required when committed
+|*Fix version* |Target release |Target release |Optional |Target release
+|*Affects version* |— |— |— |Build where found
+|*Environment* |— |— |— |Where found
+|*Start / due date* |Required |— |— |—
+|*Labels / components* |Required |Required |Required |Required
+|*Assignee* |Epic owner (PO) |Delivery owner |Owner |Fixer
+|===
+
+[[severity]]
+== Bug severity guide
+
+[cols="1,3",options="header"]
+|===
+|Severity |Definition
+
+|*S1 – Critical / Blocker* |System down, data loss or corruption, security breach, or a core flow broken with no workaround
+|*S2 – Major* |Core feature broken or giving wrong results; a workaround exists but is painful
+|*S3 – Minor* |Non-core feature impaired; easy workaround
+|*S4 – Trivial* |Cosmetic issue, typo, or UI alignment
+|===

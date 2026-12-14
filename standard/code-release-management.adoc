@@ -1,0 +1,502 @@
+= Code Release Management
+:toc: left
+:toclevels: 3
+:sectnums:
+:sectanchors:
+:icons: font
+:home: ../index.adoc
+
+link:{home}[Home] | xref:scrum-working-methodology.adoc[Scrum working methodology] | xref:java-maven-modular-monolith-structure.adoc[Java Maven project structure]
+
+[abstract]
+Git branching strategy, day-to-day developer workflow, pull request and code review rules, versioning, and the release and hotfix flows for all application repositories.
+
+== Scope
+
+This standard applies to every application repository. Process approvals (Go / No-Go, CAB, release timeline) are defined in the xref:scrum-working-methodology.adoc#_release_management[Release management] section of the Scrum methodology; this document covers what happens in Git.
+
+== Branching model
+
+The team uses a *GitFlow-based* model with two long-lived branches and short-lived supporting branches.
+
+=== Branches
+
+[cols="2,2,2,3,2",options="header"]
+|===
+|Branch |Created from |Merges into |Purpose |Lifetime
+
+|`main`
+|—
+|—
+|Production code. Every commit on `main` is a released version and is tagged.
+|Permanent
+
+|`develop`
+|`main` (once)
+|—
+|Integration branch for the next release. Always buildable and deployable to DEV.
+|Permanent
+
+|`feature/<JIRA-KEY>-<desc>`
+|`develop`
+|`develop`
+|Story, task, or tech-debt work.
+|Until merged (target ≤ 3 days)
+
+|`bugfix/<JIRA-KEY>-<desc>`
+|`develop` or `release/x.y.z`
+|The branch it was created from
+|Non-production bug fixes found during the sprint or release testing.
+|Until merged
+
+|`release/x.y.z`
+|`develop`
+|`main`, then back-merged to `develop`
+|Stabilize a release: version bump, release-testing fixes, release notes. No new features.
+|From code freeze until release
+
+|`hotfix/<JIRA-KEY>-<desc>`
+|`main`
+|`main`, then back-merged to `develop` (and any open `release/*`)
+|Urgent fix for an S1/S2 production issue.
+|Hours, until released
+|===
+
+=== Branch flow
+
+[source,text]
+----
+main      ●───────────────────────●────────────●──────────────►
+          │ v2.3.0                 ▲ v2.4.0     ▲ v2.4.1
+          │                        │ (merge)    │ (merge)
+          │                        │            │
+hotfix/*  │                        │       ●────●  hotfix/LOS-140-...
+          │                        │       ▲    │
+          │                        │       │    ▼ back-merge
+release/* │               ●────●───●       │
+          │               ▲  fixes │       │
+          │   cut at      │        ▼ back-merge
+develop   ●───●───●───●───●────────●───────●────●────────────►
+              ▲   ▲   ▲
+feature/*     ●   ●   ●   (squash-merged via PR)
+----
+
+=== Branch naming
+
+* Format: `<type>/<JIRA-KEY>-<short-description>`
+* Lowercase, words separated by hyphens, no spaces or special characters, at most 60 characters.
+* Every branch except `main`, `develop`, and `release/*` must start with a Jira key.
+
+[cols="1,2",options="header"]
+|===
+|Example |Use
+
+|`feature/LOS-112-document-upload` |Story or task
+|`bugfix/LOS-131-large-pdf-upload` |Bug found before release
+|`release/3.0.0` |Release stabilization
+|`hotfix/LOS-140-emi-due-date` |Production fix
+|===
+
+== Which branch to pull from and where to raise the PR
+
+Use this table for every piece of work.
+
+[cols="3,2,2,2",options="header"]
+|===
+|Work |Branch from |Raise PR into |Merge method
+
+|New story, task, or tech debt
+|`develop`
+|`develop`
+|Squash merge
+
+|Bug found in the current sprint (not yet released)
+|`develop`
+|`develop`
+|Squash merge
+
+|Bug found during release testing (UAT / staging)
+|`release/x.y.z`
+|`release/x.y.z`
+|Squash merge
+
+|Release to production
+|`release/x.y.z`
+|`main`
+|Merge commit (no fast-forward)
+
+|After a release is merged to `main`
+|`main`
+|`develop` (back-merge)
+|Merge commit
+
+|Production hotfix (S1/S2)
+|`main`
+|`main`
+|Merge commit (no fast-forward)
+
+|After a hotfix is merged to `main`
+|`main`
+|`develop` and any open `release/*` (back-merge)
+|Merge commit
+|===
+
+IMPORTANT: Never commit directly to `main`, `develop`, or `release/*`. All changes reach these branches through a pull request.
+
+== Developer workflow
+
+=== Starting work
+
+. Pick a story or task that meets the Definition of Ready and move it to *In Progress* in Jira.
+. Update your local `develop` and create your branch from it:
++
+[source,bash]
+----
+git checkout develop
+git pull origin develop
+git checkout -b feature/LOS-112-document-upload
+----
+
+. Push the branch early so others can see it:
++
+[source,bash]
+----
+git push -u origin feature/LOS-112-document-upload
+----
+
+=== While working
+
+* Commit small, logical changes using the <<commit-messages,commit message format>>.
+* Run the build and tests locally before every push: `mvn clean verify`.
+* Keep your branch current with `develop` at least once a day:
++
+[source,bash]
+----
+git fetch origin
+git rebase origin/develop
+git push --force-with-lease
+----
+* Rebase *only your own* feature or bugfix branch. Never rebase or force-push `main`, `develop`, `release/*`, or a branch someone else is working on.
+* Use `--force-with-lease`, never `--force`.
+* Work that can't be finished within the sprint goes behind a feature flag or stays on its branch; it is never merged half-done.
+
+=== Raising a pull request
+
+. Rebase on the latest target branch and make sure `mvn clean verify` passes.
+. Open a PR into the target branch from the <<_which_branch_to_pull_from_and_where_to_raise_the_pr,table above>>.
+. Fill in the <<pr-template,PR description template>> and link the Jira issue.
+. Move the Jira issue to *Code Review*.
+. Open the PR as a *draft* if you want early feedback before it is ready.
+
+=== After approval
+
+. The *author* merges the PR once approvals and checks are green.
+. Delete the source branch (enable automatic deletion in the repository settings).
+. Confirm the build on the target branch is green and the change is deployed to DEV.
+. Move the Jira issue to *QA / Testing*.
+
+[[commit-messages]]
+== Commit messages
+
+Use https://www.conventionalcommits.org[Conventional Commits] with the Jira key as the scope:
+
+[source,text]
+----
+<type>(<JIRA-KEY>): <short summary in imperative mood>
+
+<optional body: what changed and why>
+
+<optional footer: BREAKING CHANGE: ..., Refs: LOS-113>
+----
+
+[cols="1,3",options="header"]
+|===
+|Type |Use for
+
+|`feat` |New functionality
+|`fix` |Bug fix
+|`refactor` |Code change that neither fixes a bug nor adds a feature
+|`perf` |Performance improvement
+|`test` |Adding or fixing tests
+|`docs` |Documentation only
+|`chore` |Build, dependencies, tooling
+|`ci` |CI/CD pipeline changes
+|===
+
+.Examples
+[source,text]
+----
+feat(LOS-112): add signed upload URL endpoint for borrower documents
+fix(LOS-131): upload documents directly to GCS to avoid 413 errors
+chore(LOS-150): upgrade Quarkus to 3.17.2
+----
+
+Rules:
+
+* Summary line at most 72 characters, imperative mood ("add", not "added"), no trailing period.
+* The body explains *why*, not *how*.
+* Never commit secrets, credentials, `.env` files, or customer data.
+
+== Pull requests
+
+=== PR title
+
+Same format as a commit message: `feat(LOS-112): borrower document upload`. With squash merge, the PR title becomes the commit message on the target branch.
+
+[[pr-template]]
+=== PR description template
+
+Save this as `.github/pull_request_template.md` (or the equivalent for your Git host):
+
+[source,markdown]
+----
+## Jira
+LOS-112
+
+## What changed
+-
+
+## Why
+-
+
+## How to test
+1.
+
+## Checklist
+- [ ] Branch is up to date with the target branch
+- [ ] `mvn clean verify` passes locally
+- [ ] Unit and integration tests added or updated (coverage ≥ 80%)
+- [ ] No secrets, credentials, or PII in code, logs, or test data
+- [ ] DB migration scripts included and reviewed (if any)
+- [ ] API changes are backward compatible or versioned (/v2)
+- [ ] Documentation / OpenAPI updated
+- [ ] Feature flag added for incomplete or risky functionality
+
+## Screenshots / evidence (if UI or API change)
+----
+
+=== Merge requirements
+
+[cols="2,1,1,1",options="header"]
+|===
+|Requirement |Into `develop` |Into `release/*` |Into `main`
+
+|Approvals |1 |1 |2 (incl. Tech Lead)
+|CI build and tests green |Required |Required |Required
+|Coverage ≥ 80% on new code |Required |Required |Required
+|Static analysis (e.g., SonarQube) quality gate |Required |Required |Required
+|Dependency and security scan (no critical findings) |Required |Required |Required
+|All review conversations resolved |Required |Required |Required
+|Linked Jira issue |Required |Required |Required
+|Branch up to date with target |Required |Required |Required
+|===
+
+=== PR size and review time
+
+* Keep PRs small: aim for *under 400 changed lines* (excluding generated code). Split larger work into several PRs.
+* Reviewers respond within *1 business day*. The author follows up at stand-up if a PR is waiting longer.
+* CODEOWNERS automatically adds the owning team or module owner as reviewer.
+
+== Code review guidelines
+
+=== What reviewers check
+
+* *Correctness:* meets the acceptance criteria, including negative cases.
+* *Design:* follows the module and layer rules in xref:java-maven-modular-monolith-structure.adoc[Java Maven project structure].
+* *Security:* input validation, authorization, no secrets, no PII in logs.
+* *Tests:* meaningful tests for positive and negative cases; no order-dependent tests.
+* *Readability:* clear names, small methods, no dead code.
+* *Operability:* logging, error handling, metrics, backward-compatible DB and API changes.
+
+=== Comment prefixes
+
+[cols="1,3",options="header"]
+|===
+|Prefix |Meaning
+
+|`blocking:` |Must be fixed before merge
+|`suggestion:` |Recommended improvement; author decides
+|`question:` |Reviewer needs clarification
+|`nit:` |Minor style point; optional
+|===
+
+Review the code, not the person. Approve once all `blocking:` comments are resolved.
+
+== Merge strategy
+
+[cols="2,2,3",options="header"]
+|===
+|Merge |Method |Why
+
+|`feature/*`, `bugfix/*` → `develop` or `release/*` |Squash merge |One clean commit per Jira issue on shared branches
+|`release/*` → `main` |Merge commit (`--no-ff`) |Keeps the release as one visible unit in history
+|`hotfix/*` → `main` |Merge commit (`--no-ff`) |Same as release
+|`main` → `develop`, `main` → `release/*` (back-merge) |Merge commit |Preserves the tagged commits; never squash a back-merge
+|===
+
+== Branch protection
+
+Configure these in the Git host for every repository:
+
+[cols="2,1,1,1",options="header"]
+|===
+|Setting |`main` |`develop` |`release/*`
+
+|Direct push blocked |Yes |Yes |Yes
+|Pull request required |Yes |Yes |Yes
+|Required approvals |2 |1 |1
+|Required status checks |Yes |Yes |Yes
+|Force push blocked |Yes |Yes |Yes
+|Deletion blocked |Yes |Yes |Until released
+|Dismiss stale approvals on new commits |Yes |Yes |Yes
+|Who can merge |Tech Lead / Release Manager |Developers |Developers
+|===
+
+== Versioning
+
+=== Semantic versioning
+
+All applications use https://semver.org[Semantic Versioning] `MAJOR.MINOR.PATCH`:
+
+* *MAJOR:* breaking API or data change.
+* *MINOR:* new backward-compatible functionality (a normal sprint release).
+* *PATCH:* backward-compatible fixes and hotfixes.
+
+=== Version by branch
+
+[cols="1,2,2",options="header"]
+|===
+|Branch |Maven version |Example
+
+|`develop` |Next minor version, snapshot |`3.1.0-SNAPSHOT`
+|`release/x.y.z` |Release version, no snapshot |`3.0.0`
+|`main` |Released version; tagged |`3.0.0`, tag `v3.0.0`
+|`hotfix/*` |Next patch version |`3.0.1`
+|===
+
+Set the version across all Maven modules with:
+
+[source,bash]
+----
+mvn versions:set -DnewVersion=3.0.0 -DprocessAllModules -DgenerateBackupPoms=false
+----
+
+=== Tags and artifacts
+
+* Tag every merge to `main` with an annotated tag `vX.Y.Z`:
++
+[source,bash]
+----
+git tag -a v3.0.0 -m "Release 3.0.0"
+git push origin v3.0.0
+----
+* Tags are never moved or deleted.
+* Build artifacts and container images are built once per tag and promoted unchanged through environments. Images are tagged with the version and the short Git SHA (e.g., `3.0.0-a1b2c3d`).
+* The Jira *Fix Version* matches the Git tag (Jira `3.0.0` ↔ tag `v3.0.0`).
+
+== Release flow
+
+Timeline and approvals follow the xref:scrum-working-methodology.adoc#_release_timeline_aligned_to_the_sprint[sprint release timeline].
+
+. *Code freeze (Day 9):* the Tech Lead cuts the release branch from `develop`:
++
+[source,bash]
+----
+git checkout develop && git pull origin develop
+git checkout -b release/3.0.0
+mvn versions:set -DnewVersion=3.0.0 -DprocessAllModules -DgenerateBackupPoms=false
+git commit -am "chore(release): set version 3.0.0"
+git push -u origin release/3.0.0
+----
+. *Bump `develop`* to the next snapshot (`3.1.0-SNAPSHOT`) through a PR, so new sprint work continues.
+. *Release testing:* the release branch is deployed to UAT / staging. Fixes go in as `bugfix/*` branches from `release/3.0.0` with PRs back into it. No new features.
+. *Go / No-Go:* the Release Manager confirms the readiness checklist.
+. *Merge to main:* raise a PR `release/3.0.0` → `main`; merge with a merge commit after 2 approvals.
+. *Tag* the merge commit `v3.0.0`; the pipeline builds the release artifact and deploys to production after manual approval.
+. *Back-merge:* raise a PR `main` → `develop` and merge with a merge commit. Resolve any version conflict in favor of the `develop` snapshot version.
+. *Clean up:* delete `release/3.0.0`, mark the Jira Fix Version as released, publish release notes.
+
+== Hotfix flow
+
+Only for S1/S2 production issues approved by the Tech Lead and PO.
+
+. Create a Jira Bug with label `production` and severity S1 or S2.
+. Branch from the latest tag on `main`:
++
+[source,bash]
+----
+git checkout main && git pull origin main
+git checkout -b hotfix/LOS-140-emi-due-date
+mvn versions:set -DnewVersion=3.0.1 -DprocessAllModules -DgenerateBackupPoms=false
+----
+. Fix the issue and add a test that reproduces it.
+. Raise a PR into `main` (2 approvals, all checks green). Verify the fix on staging from the hotfix branch.
+. Merge with a merge commit, tag `v3.0.1`, and deploy to production.
+. Back-merge `main` into `develop` and into any open `release/*` branch through PRs.
+. Delete the hotfix branch and record the root cause in the Jira bug.
+
+== Environments and deployment
+
+[cols="2,2,3",options="header"]
+|===
+|Environment |Deployed from |Trigger
+
+|DEV |`develop` |Automatic on every merge
+|QA |`develop` |Automatic nightly, or on demand
+|UAT / STAGING |`release/*` or `hotfix/*` |On demand by QA / Release Manager
+|PROD |Tag `vX.Y.Z` on `main` |Manual approval in the pipeline
+|===
+
+Pipelines are defined in `cloudbuild.yaml` in every repository. The same artifact built from a tag is promoted to production; production is never built from a branch.
+
+== Do's and don'ts
+
+[cols="1,1",options="header"]
+|===
+|Do |Don't
+
+|Branch from the latest `develop` (or `main` for hotfixes)
+|Commit directly to `main`, `develop`, or `release/*`
+
+|Keep branches short-lived and rebase daily
+|Leave branches open for more than a sprint
+
+|Use `--force-with-lease` on your own branch only
+|Force-push shared branches
+
+|Keep PRs under 400 changed lines
+|Mix unrelated changes in one PR
+
+|Put the Jira key in branch names, commits, and PR titles
+|Merge with failing checks or unresolved `blocking:` comments
+
+|Hide incomplete work behind feature flags
+|Merge new features into a release branch
+
+|Back-merge every release and hotfix into `develop`
+|Squash a back-merge or rewrite tagged history
+|===
+
+== Quick reference
+
+[source,bash]
+----
+# Start a story
+git checkout develop && git pull origin develop
+git checkout -b feature/LOS-112-document-upload
+
+# Stay current (own branch only)
+git fetch origin && git rebase origin/develop
+git push --force-with-lease
+
+# Before raising a PR
+mvn clean verify
+
+# Fix a bug found in release testing
+git checkout release/3.0.0 && git pull origin release/3.0.0
+git checkout -b bugfix/LOS-131-large-pdf-upload
+
+# Production hotfix
+git checkout main && git pull origin main
+git checkout -b hotfix/LOS-140-emi-due-date
+----
